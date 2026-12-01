@@ -121,6 +121,12 @@ class HolyProjectViewModel(application: Application) : AndroidViewModel(applicat
         currencyFilterFlow.value = filter
     }
 
+    fun selectTheme(theme: com.example.data.AppColorTheme) {
+        viewModelScope.launch {
+            repository.saveTheme(theme)
+        }
+    }
+
     fun openOrderSheet(donatePackage: DonatePackage) {
         selectedPackageFlow.value = donatePackage
     }

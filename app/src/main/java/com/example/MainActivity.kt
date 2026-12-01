@@ -54,16 +54,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.AppDestination
+import com.example.data.buildWithdrawMessage
 import com.example.ui.HolyProjectViewModel
 import com.example.ui.components.OrderBottomSheet
 import com.example.ui.screens.DonateStoreScreen
 import com.example.ui.screens.PromoAndAdminScreen
 import com.example.ui.theme.HolyProjectTheme
-import com.example.ui.theme.MoltenGold
-import com.example.ui.theme.MoltenGoldContainer
-import com.example.ui.theme.ObsidianOutline
-import com.example.ui.theme.ObsidianSurface
-import com.example.ui.theme.SteelMutedText
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -74,8 +70,10 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
         )
         setContent {
-            HolyProjectTheme {
-                HolyProjectApp()
+            val viewModel: HolyProjectViewModel = viewModel()
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            HolyProjectTheme(appColorTheme = uiState.config.selectedTheme) {
+                HolyProjectApp(viewModel = viewModel)
             }
         }
     }
@@ -97,6 +95,7 @@ fun HolyProjectApp(
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
+    val cs = MaterialTheme.colorScheme
 
     val navItems = remember {
         listOf(
@@ -145,6 +144,21 @@ fun HolyProjectApp(
         }
     }
 
+    fun handleWithdrawGold() {
+        val config = uiState.config
+        if (!config.canWithdrawGold) {
+            showFeedback("Вывод от 10 000 голды")
+            return
+        }
+        val withdrawText = buildWithdrawMessage(config)
+        copyToClipboard(
+            label = "withdraw_gold",
+            text = withdrawText,
+            feedback = "Заявка на вывод скопирована — открываем ${config.formattedHandle}"
+        )
+        openTelegram(config.cleanHandle, withdrawText)
+    }
+
     BackHandler(enabled = uiState.currentDestination != AppDestination.STORE) {
         viewModel.selectDestination(AppDestination.STORE)
     }
@@ -156,19 +170,19 @@ fun HolyProjectApp(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(cs.background)
     ) {
         val useNavRail = maxWidth >= 720.dp
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
-            containerColor = MaterialTheme.colorScheme.background,
+            containerColor = cs.background,
             contentWindowInsets = WindowInsets.safeDrawing,
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             bottomBar = {
                 if (!useNavRail) {
                     NavigationBar(
-                        containerColor = ObsidianSurface,
+                        containerColor = cs.surface,
                         tonalElevation = 0.dp
                     ) {
                         navItems.forEach { item ->
@@ -189,11 +203,11 @@ fun HolyProjectApp(
                                     )
                                 },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MoltenGold,
-                                    selectedTextColor = MoltenGold,
-                                    indicatorColor = MoltenGoldContainer,
-                                    unselectedIconColor = SteelMutedText,
-                                    unselectedTextColor = SteelMutedText
+                                    selectedIconColor = cs.primary,
+                                    selectedTextColor = cs.primary,
+                                    indicatorColor = cs.primaryContainer,
+                                    unselectedIconColor = cs.onSurfaceVariant,
+                                    unselectedTextColor = cs.onSurfaceVariant
                                 ),
                                 modifier = Modifier.testTag(item.testTag)
                             )
@@ -209,7 +223,7 @@ fun HolyProjectApp(
             ) {
                 if (useNavRail) {
                     NavigationRail(
-                        containerColor = ObsidianSurface,
+                        containerColor = cs.surface,
                         modifier = Modifier
                             .fillMaxHeight()
                             .statusBarsPadding()
@@ -232,11 +246,11 @@ fun HolyProjectApp(
                                     )
                                 },
                                 colors = NavigationRailItemDefaults.colors(
-                                    selectedIconColor = MoltenGold,
-                                    selectedTextColor = MoltenGold,
-                                    indicatorColor = MoltenGoldContainer,
-                                    unselectedIconColor = SteelMutedText,
-                                    unselectedTextColor = SteelMutedText
+                                    selectedIconColor = cs.primary,
+                                    selectedTextColor = cs.primary,
+                                    indicatorColor = cs.primaryContainer,
+                                    unselectedIconColor = cs.onSurfaceVariant,
+                                    unselectedTextColor = cs.onSurfaceVariant
                                 ),
                                 modifier = Modifier.testTag(item.testTag)
                             )
@@ -246,7 +260,7 @@ fun HolyProjectApp(
                         modifier = Modifier
                             .fillMaxHeight()
                             .width(1.dp)
-                            .background(ObsidianOutline)
+                            .background(cs.outline)
                     )
                 }
 
@@ -274,7 +288,9 @@ fun HolyProjectApp(
                                         text = id,
                                         feedback = "$idCopiedMsg: $id"
                                     )
-                                }
+                                },
+                                onWithdrawGold = ::handleWithdrawGold,
+                                onSelectTheme = viewModel::selectTheme
                             )
                         }
 
@@ -295,6 +311,8 @@ fun HolyProjectApp(
                                     viewModel.refreshPlayerBalance()
                                     showFeedback("Баланс обновлён")
                                 },
+                                onWithdrawGold = ::handleWithdrawGold,
+                                onSelectTheme = viewModel::selectTheme,
                                 onActivatePromo = viewModel::activatePromoCode,
                                 onCloseAdminConsole = viewModel::closeAdminConsole,
                                 onAdminGiveGold = viewModel::adminGiveGoldById,

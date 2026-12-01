@@ -26,6 +26,16 @@ enum class PromoRewardType {
     DISCOUNT
 }
 
+enum class AppColorTheme(val displayName: String) {
+    GOLD("Золото"),
+    CYBER("Кибер"),
+    CRIMSON("Кримсон"),
+    EMERALD("Изумруд"),
+    AMETHYST("Аметист")
+}
+
+const val WITHDRAW_MIN_GOLD = 10_000L
+
 data class DonatePackage(
     val id: String,
     val title: String,
@@ -66,7 +76,8 @@ data class BotConfig(
     val currentPlayerId: String = "10482915",
     val players: Map<String, Long> = mapOf("10482915" to 0L),
     val promoCodes: List<PromoCodeItem> = emptyList(),
-    val redeemedByPlayer: Set<String> = emptySet()
+    val redeemedByPlayer: Set<String> = emptySet(),
+    val selectedTheme: AppColorTheme = AppColorTheme.GOLD
 ) {
     val cleanHandle: String
         get() = sellerUsername.trim().removePrefix("@").ifBlank { "westlucky" }
@@ -76,6 +87,9 @@ data class BotConfig(
 
     val currentBalance: Long
         get() = players[currentPlayerId] ?: 0L
+
+    val canWithdrawGold: Boolean
+        get() = currentBalance >= WITHDRAW_MIN_GOLD
 }
 
 object HolyCatalog {
@@ -192,5 +206,14 @@ fun buildOrderMessage(
             appendLine("Промокод: ${appliedPromo.code} (-$discount%)")
         }
         append("Контакт продавца: ${config.formattedHandle}")
+    }
+}
+
+fun buildWithdrawMessage(config: BotConfig): String {
+    return buildString {
+        appendLine("Заявка на вывод голды — ${config.serverName}")
+        appendLine("Игровой ID: ${config.currentPlayerId}")
+        appendLine("Сумма к выводу: ${formatGoldNumber(config.currentBalance)} голды")
+        append("Контакт администратора: ${config.formattedHandle}")
     }
 }

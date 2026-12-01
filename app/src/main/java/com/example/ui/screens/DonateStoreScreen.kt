@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Button
@@ -38,6 +40,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,19 +61,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.AppColorTheme
 import com.example.data.BotConfig
 import com.example.data.CurrencyFilter
 import com.example.data.DonatePackage
 import com.example.data.HolyCatalog
-import com.example.ui.theme.MoltenGold
-import com.example.ui.theme.MoltenGoldBright
-import com.example.ui.theme.MoltenGoldContainer
-import com.example.ui.theme.ObsidianCard
-import com.example.ui.theme.ObsidianElevated
-import com.example.ui.theme.ObsidianOutline
-import com.example.ui.theme.ObsidianVoid
-import com.example.ui.theme.TacticalCyan
-import com.example.ui.theme.TacticalCyanContainer
+import com.example.data.formatGoldNumber
+import com.example.ui.components.ThemeColorPickerRow
+import com.example.ui.components.WithdrawGoldButton
+import com.example.ui.theme.MonoFontFamily
 
 @Composable
 fun DonateStoreScreen(
@@ -79,8 +80,12 @@ fun DonateStoreScreen(
     onOpenSellerTelegram: () -> Unit,
     onCopySellerHandle: () -> Unit,
     onCopyPlayerId: (String) -> Unit,
+    onWithdrawGold: () -> Unit,
+    onSelectTheme: (AppColorTheme) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showThemes by remember { mutableStateOf(false) }
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -102,10 +107,13 @@ fun DonateStoreScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item(key = "player_status_strip") {
-                StorePlayerStrip(
-                    playerId = config.currentPlayerId,
-                    balance = config.currentBalance,
-                    onCopyId = { onCopyPlayerId(config.currentPlayerId) }
+                StorePlayerCard(
+                    config = config,
+                    showThemes = showThemes,
+                    onToggleThemes = { showThemes = !showThemes },
+                    onCopyId = { onCopyPlayerId(config.currentPlayerId) },
+                    onWithdrawGold = onWithdrawGold,
+                    onSelectTheme = onSelectTheme
                 )
             }
 
@@ -193,57 +201,96 @@ fun DonateStoreScreen(
 }
 
 @Composable
-private fun StorePlayerStrip(
-    playerId: String,
-    balance: Long,
-    onCopyId: () -> Unit
+private fun StorePlayerCard(
+    config: BotConfig,
+    showThemes: Boolean,
+    onToggleThemes: () -> Unit,
+    onCopyId: () -> Unit,
+    onWithdrawGold: () -> Unit,
+    onSelectTheme: (AppColorTheme) -> Unit
 ) {
+    val cs = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = ObsidianCard,
-        border = BorderStroke(1.dp, ObsidianOutline),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onCopyId)
-            .testTag("store_player_id_strip")
+        shape = RoundedCornerShape(16.dp),
+        color = cs.surfaceVariant,
+        border = BorderStroke(1.dp, cs.outline),
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 11.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "ID: $playerId",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontFamily = com.example.ui.theme.MonoFontFamily,
-                    color = TacticalCyan
-                )
-                Icon(
-                    imageVector = Icons.Filled.ContentCopy,
-                    contentDescription = stringResource(R.string.cd_copy_icon),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(14.dp)
-                )
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClick = onCopyId)
+                        .padding(horizontal = 6.dp, vertical = 6.dp)
+                        .testTag("store_player_id_strip"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Text(
+                        text = "ID: ${config.currentPlayerId}",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontFamily = MonoFontFamily,
+                        color = cs.secondary
+                    )
+                    Icon(
+                        imageVector = Icons.Filled.ContentCopy,
+                        contentDescription = stringResource(R.string.cd_copy_icon),
+                        tint = cs.onSurfaceVariant,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(9.dp),
+                        color = cs.primaryContainer,
+                        border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.45f))
+                    ) {
+                        Text(
+                            text = "${formatGoldNumber(config.currentBalance)} G",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = cs.onPrimaryContainer,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = onToggleThemes,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("toggle_theme_picker_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Palette,
+                            contentDescription = "Выбор темы",
+                            tint = if (showThemes) cs.primary else cs.onSurfaceVariant
+                        )
+                    }
+                }
             }
 
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = MoltenGoldContainer,
-                border = BorderStroke(1.dp, MoltenGold.copy(alpha = 0.4f))
-            ) {
-                Text(
-                    text = "${com.example.data.formatGoldNumber(balance)} G",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MoltenGoldBright,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            WithdrawGoldButton(
+                canWithdraw = config.canWithdrawGold,
+                sellerHandle = config.formattedHandle,
+                onClick = onWithdrawGold
+            )
+
+            AnimatedVisibility(visible = showThemes) {
+                ThemeColorPickerRow(
+                    selectedTheme = config.selectedTheme,
+                    onSelectTheme = onSelectTheme
                 )
             }
         }
@@ -256,16 +303,17 @@ private fun HeroServerCard(
     onOpenTelegram: () -> Unit,
     onCopyHandle: () -> Unit
 ) {
+    val cs = MaterialTheme.colorScheme
     Surface(
         shape = RoundedCornerShape(22.dp),
-        color = ObsidianCard,
+        color = cs.surfaceVariant,
         border = BorderStroke(
             width = 1.dp,
             brush = Brush.linearGradient(
                 colors = listOf(
-                    MoltenGold.copy(alpha = 0.55f),
-                    ObsidianOutline,
-                    TacticalCyan.copy(alpha = 0.35f)
+                    cs.primary.copy(alpha = 0.55f),
+                    cs.outline,
+                    cs.secondary.copy(alpha = 0.35f)
                 )
             )
         ),
@@ -289,9 +337,9 @@ private fun HeroServerCard(
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    ObsidianVoid.copy(alpha = 0.25f),
-                                    ObsidianVoid.copy(alpha = 0.62f),
-                                    ObsidianCard
+                                    cs.background.copy(alpha = 0.25f),
+                                    cs.background.copy(alpha = 0.62f),
+                                    cs.surfaceVariant
                                 )
                             )
                         )
@@ -307,8 +355,8 @@ private fun HeroServerCard(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = MoltenGoldContainer.copy(alpha = 0.92f),
-                        border = BorderStroke(1.dp, MoltenGold.copy(alpha = 0.45f))
+                        color = cs.primaryContainer.copy(alpha = 0.92f),
+                        border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.45f))
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -318,26 +366,26 @@ private fun HeroServerCard(
                             Icon(
                                 imageVector = Icons.Filled.Verified,
                                 contentDescription = null,
-                                tint = MoltenGoldBright,
+                                tint = cs.onPrimaryContainer,
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
                                 text = stringResource(R.string.badge_official_store),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MoltenGoldBright
+                                color = cs.onPrimaryContainer
                             )
                         }
                     }
 
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = ObsidianVoid.copy(alpha = 0.78f),
-                        border = BorderStroke(1.dp, ObsidianOutline)
+                        color = cs.background.copy(alpha = 0.78f),
+                        border = BorderStroke(1.dp, cs.outline)
                     ) {
                         Text(
                             text = "STANDOFF 2",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = cs.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
@@ -351,14 +399,14 @@ private fun HeroServerCard(
                     Text(
                         text = config.serverName.uppercase(),
                         style = MaterialTheme.typography.displaySmall,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = cs.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = stringResource(R.string.server_subtitle),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = cs.onSurfaceVariant
                     )
                 }
             }
@@ -368,8 +416,8 @@ private fun HeroServerCard(
                     .fillMaxWidth()
                     .padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 4.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(ObsidianVoid.copy(alpha = 0.85f))
-                    .border(1.dp, ObsidianOutline, RoundedCornerShape(14.dp))
+                    .background(cs.background.copy(alpha = 0.85f))
+                    .border(1.dp, cs.outline, RoundedCornerShape(14.dp))
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -378,13 +426,13 @@ private fun HeroServerCard(
                     Text(
                         text = stringResource(R.string.contact_banner_label),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = cs.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = config.formattedHandle,
                         style = MaterialTheme.typography.titleMedium,
-                        color = MoltenGoldBright,
+                        color = cs.onPrimaryContainer,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -402,7 +450,7 @@ private fun HeroServerCard(
                         Icon(
                             imageVector = Icons.Filled.ContentCopy,
                             contentDescription = stringResource(R.string.cd_copy_icon),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = cs.onSurfaceVariant,
                             modifier = Modifier.size(19.dp)
                         )
                     }
@@ -411,8 +459,8 @@ private fun HeroServerCard(
                         onClick = onOpenTelegram,
                         shape = RoundedCornerShape(11.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MoltenGold,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
+                            containerColor = cs.primary,
+                            contentColor = cs.onPrimary
                         ),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                         modifier = Modifier
@@ -441,10 +489,11 @@ private fun CurrencyFilterBar(
     selected: CurrencyFilter,
     onSelected: (CurrencyFilter) -> Unit
 ) {
+    val cs = MaterialTheme.colorScheme
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, ObsidianOutline),
+        color = cs.surface,
+        border = BorderStroke(1.dp, cs.outline),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -461,11 +510,11 @@ private fun CurrencyFilterBar(
             items.forEach { (filter, label) ->
                 val isSelected = filter == selected
                 val bgColor by animateColorAsState(
-                    targetValue = if (isSelected) ObsidianElevated else Color.Transparent,
+                    targetValue = if (isSelected) cs.surfaceContainerHigh else Color.Transparent,
                     label = "filter_bg"
                 )
                 val textColor by animateColorAsState(
-                    targetValue = if (isSelected) MoltenGoldBright else MaterialTheme.colorScheme.onSurfaceVariant,
+                    targetValue = if (isSelected) cs.onPrimaryContainer else cs.onSurfaceVariant,
                     label = "filter_text"
                 )
                 Box(
@@ -478,7 +527,7 @@ private fun CurrencyFilterBar(
                             if (isSelected) {
                                 Modifier.border(
                                     1.dp,
-                                    MoltenGold.copy(alpha = 0.42f),
+                                    cs.primary.copy(alpha = 0.45f),
                                     RoundedCornerShape(10.dp)
                                 )
                             } else {
@@ -534,19 +583,18 @@ private fun GoldPackageCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val cs = MaterialTheme.colorScheme
     val borderBrush = if (donatePackage.isFeatured) {
         Brush.linearGradient(
-            colors = listOf(MoltenGold, MoltenGoldBright.copy(alpha = 0.55f), ObsidianOutline)
+            colors = listOf(cs.primary, cs.onPrimaryContainer.copy(alpha = 0.55f), cs.outline)
         )
     } else {
-        Brush.linearGradient(
-            colors = listOf(ObsidianOutline, ObsidianOutline)
-        )
+        Brush.linearGradient(colors = listOf(cs.outline, cs.outline))
     }
 
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = ObsidianCard,
+        color = cs.surfaceVariant,
         border = BorderStroke(if (donatePackage.isFeatured) 1.3.dp else 1.dp, borderBrush),
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
@@ -560,10 +608,7 @@ private fun GoldPackageCard(
                     if (donatePackage.isFeatured) {
                         Modifier.background(
                             Brush.horizontalGradient(
-                                colors = listOf(
-                                    MoltenGold.copy(alpha = 0.12f),
-                                    Color.Transparent
-                                )
+                                colors = listOf(cs.primary.copy(alpha = 0.12f), Color.Transparent)
                             )
                         )
                     } else {
@@ -594,19 +639,19 @@ private fun GoldPackageCard(
                         Text(
                             text = donatePackage.title,
                             style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = cs.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         if (donatePackage.badge != null) {
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = MoltenGold
+                                color = cs.primary
                             ) {
                                 Text(
                                     text = donatePackage.badge,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    color = cs.onPrimary,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
@@ -617,7 +662,7 @@ private fun GoldPackageCard(
                     Text(
                         text = donatePackage.subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = cs.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -638,16 +683,18 @@ private fun GoldIngotEmblem(
     tierLevel: Int,
     isFeatured: Boolean
 ) {
+    val cs = MaterialTheme.colorScheme
+    val primary = cs.primary
+    val bright = cs.onPrimaryContainer
+
     Box(
         modifier = Modifier
             .size(50.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(
-                if (isFeatured) MoltenGoldContainer else ObsidianElevated
-            )
+            .background(if (isFeatured) cs.primaryContainer else cs.surfaceContainerHigh)
             .border(
                 width = 1.dp,
-                color = if (isFeatured) MoltenGold.copy(alpha = 0.55f) else ObsidianOutline,
+                color = if (isFeatured) primary.copy(alpha = 0.55f) else cs.outline,
                 shape = RoundedCornerShape(14.dp)
             ),
         contentAlignment = Alignment.Center
@@ -657,7 +704,6 @@ private fun GoldIngotEmblem(
             val h = size.height
             val stroke = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
 
-            // Bottom gold bullion bar
             val baseBar = Path().apply {
                 moveTo(w * 0.12f, h * 0.78f)
                 lineTo(w * 0.24f, h * 0.52f)
@@ -665,17 +711,9 @@ private fun GoldIngotEmblem(
                 lineTo(w * 0.88f, h * 0.78f)
                 close()
             }
-            drawPath(
-                path = baseBar,
-                color = MoltenGold.copy(alpha = if (isFeatured) 0.30f else 0.16f)
-            )
-            drawPath(
-                path = baseBar,
-                color = MoltenGold,
-                style = stroke
-            )
+            drawPath(path = baseBar, color = primary.copy(alpha = if (isFeatured) 0.30f else 0.16f))
+            drawPath(path = baseBar, color = primary, style = stroke)
 
-            // Top stacked bullion bar for tier 2+
             if (tierLevel >= 2) {
                 val topBar = Path().apply {
                     moveTo(w * 0.26f, h * 0.50f)
@@ -684,17 +722,12 @@ private fun GoldIngotEmblem(
                     lineTo(w * 0.74f, h * 0.50f)
                     close()
                 }
-                drawPath(
-                    path = topBar,
-                    color = MoltenGoldBright,
-                    style = stroke
-                )
+                drawPath(path = topBar, color = bright, style = stroke)
             }
 
-            // Crown facet lines for highest tiers
             if (tierLevel >= 3) {
                 drawLine(
-                    color = MoltenGoldBright,
+                    color = bright,
                     start = Offset(w * 0.50f, h * 0.10f),
                     end = Offset(w * 0.50f, h * 0.20f),
                     strokeWidth = 2.dp.toPx(),
@@ -703,14 +736,14 @@ private fun GoldIngotEmblem(
             }
             if (tierLevel >= 4) {
                 drawLine(
-                    color = MoltenGoldBright,
+                    color = bright,
                     start = Offset(w * 0.22f, h * 0.18f),
                     end = Offset(w * 0.30f, h * 0.25f),
                     strokeWidth = 2.dp.toPx(),
                     cap = StrokeCap.Round
                 )
                 drawLine(
-                    color = MoltenGoldBright,
+                    color = bright,
                     start = Offset(w * 0.78f, h * 0.18f),
                     end = Offset(w * 0.70f, h * 0.25f),
                     strokeWidth = 2.dp.toPx(),
@@ -727,6 +760,7 @@ private fun PriceColumn(
     priceStars: Int,
     currencyFilter: CurrencyFilter
 ) {
+    val cs = MaterialTheme.colorScheme
     Column(
         horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -736,20 +770,20 @@ private fun PriceColumn(
                 Text(
                     text = "$priceRub руб",
                     style = MaterialTheme.typography.titleMedium,
-                    color = MoltenGoldBright,
+                    color = cs.onPrimaryContainer,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = "$priceStars звезд",
                     style = MaterialTheme.typography.labelMedium,
-                    color = TacticalCyan
+                    color = cs.secondary
                 )
             }
             CurrencyFilter.RUB -> {
                 Text(
                     text = "$priceRub руб",
                     style = MaterialTheme.typography.titleLarge,
-                    color = MoltenGoldBright,
+                    color = cs.onPrimaryContainer,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -757,7 +791,7 @@ private fun PriceColumn(
                 Text(
                     text = "$priceStars звезд",
                     style = MaterialTheme.typography.titleLarge,
-                    color = TacticalCyan,
+                    color = cs.secondary,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -771,13 +805,14 @@ private fun SpecialBotOfferCard(
     currencyFilter: CurrencyFilter,
     onClick: () -> Unit
 ) {
+    val cs = MaterialTheme.colorScheme
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = ObsidianCard,
+        color = cs.surfaceVariant,
         border = BorderStroke(
             width = 1.3.dp,
             brush = Brush.linearGradient(
-                colors = listOf(TacticalCyan.copy(alpha = 0.65f), MoltenGold.copy(alpha = 0.55f))
+                colors = listOf(cs.secondary.copy(alpha = 0.65f), cs.primary.copy(alpha = 0.55f))
             )
         ),
         modifier = Modifier
@@ -792,9 +827,9 @@ private fun SpecialBotOfferCard(
                 .background(
                     Brush.linearGradient(
                         colors = listOf(
-                            TacticalCyan.copy(alpha = 0.10f),
-                            ObsidianCard,
-                            MoltenGold.copy(alpha = 0.08f)
+                            cs.secondary.copy(alpha = 0.10f),
+                            cs.surfaceVariant,
+                            cs.primary.copy(alpha = 0.08f)
                         )
                     )
                 )
@@ -815,14 +850,14 @@ private fun SpecialBotOfferCard(
                         modifier = Modifier
                             .size(48.dp)
                             .clip(RoundedCornerShape(13.dp))
-                            .background(TacticalCyanContainer)
-                            .border(1.dp, TacticalCyan.copy(alpha = 0.45f), RoundedCornerShape(13.dp)),
+                            .background(cs.secondaryContainer)
+                            .border(1.dp, cs.secondary.copy(alpha = 0.45f), RoundedCornerShape(13.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Filled.SmartToy,
                             contentDescription = stringResource(R.string.cd_bot_icon),
-                            tint = TacticalCyan,
+                            tint = cs.secondary,
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -831,12 +866,12 @@ private fun SpecialBotOfferCard(
                         if (donatePackage.badge != null) {
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = TacticalCyan
+                                color = cs.secondary
                             ) {
                                 Text(
                                     text = donatePackage.badge,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSecondary,
+                                    color = cs.onSecondary,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                 )
@@ -845,7 +880,7 @@ private fun SpecialBotOfferCard(
                         Text(
                             text = donatePackage.title,
                             style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = cs.onSurface
                         )
                     }
                 }
@@ -863,7 +898,7 @@ private fun SpecialBotOfferCard(
                 Text(
                     text = donatePackage.subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = cs.onSurfaceVariant
                 )
             }
 
@@ -871,8 +906,8 @@ private fun SpecialBotOfferCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(ObsidianVoid.copy(alpha = 0.65f))
-                    .border(1.dp, ObsidianOutline, RoundedCornerShape(12.dp))
+                    .background(cs.background.copy(alpha = 0.65f))
+                    .border(1.dp, cs.outline, RoundedCornerShape(12.dp))
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -884,13 +919,13 @@ private fun SpecialBotOfferCard(
                         Icon(
                             imageVector = Icons.Filled.Check,
                             contentDescription = null,
-                            tint = TacticalCyan,
+                            tint = cs.secondary,
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
                             text = feature,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = cs.onSurface
                         )
                     }
                 }
@@ -900,8 +935,8 @@ private fun SpecialBotOfferCard(
                 onClick = onClick,
                 shape = RoundedCornerShape(13.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MoltenGold,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
+                    containerColor = cs.primary,
+                    contentColor = cs.onPrimary
                 ),
                 modifier = Modifier
                     .fillMaxWidth()

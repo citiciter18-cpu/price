@@ -89,6 +89,8 @@ fun PromoAndAdminScreen(
     adminLogs: List<AdminLogEntry>,
     onCopyPlayerId: (String) -> Unit,
     onRefreshBalance: () -> Unit,
+    onWithdrawGold: () -> Unit,
+    onSelectTheme: (com.example.data.AppColorTheme) -> Unit,
     onActivatePromo: (String) -> Unit,
     onCloseAdminConsole: () -> Unit,
     onAdminGiveGold: (targetId: String, amount: String) -> Unit,
@@ -123,18 +125,42 @@ fun PromoAndAdminScreen(
         ) {
             item(key = "player_profile_card") {
                 PlayerIdBalanceCard(
-                    playerId = config.currentPlayerId,
-                    balance = config.currentBalance,
+                    config = config,
                     onCopyId = { onCopyPlayerId(config.currentPlayerId) },
-                    onRefresh = onRefreshBalance
+                    onRefresh = onRefreshBalance,
+                    onWithdrawGold = onWithdrawGold
                 )
+            }
+
+            item(key = "theme_picker_card") {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "Цветовая тема",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        com.example.ui.components.ThemeColorPickerRow(
+                            selectedTheme = config.selectedTheme,
+                            onSelectTheme = onSelectTheme
+                        )
+                    }
+                }
             }
 
             item(key = "promo_activation_card") {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
-                    color = ObsidianCard,
-                    border = BorderStroke(1.dp, ObsidianOutline),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -149,14 +175,14 @@ fun PromoAndAdminScreen(
                                 modifier = Modifier
                                     .size(42.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(MoltenGoldContainer)
-                                    .border(1.dp, MoltenGold.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
+                                    .background(MaterialTheme.colorScheme.primaryContainer)
+                                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.ConfirmationNumber,
                                     contentDescription = null,
-                                    tint = MoltenGoldBright,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
@@ -662,93 +688,105 @@ fun PromoAndAdminScreen(
 
 @Composable
 private fun PlayerIdBalanceCard(
-    playerId: String,
-    balance: Long,
+    config: BotConfig,
     onCopyId: () -> Unit,
-    onRefresh: () -> Unit
+    onRefresh: () -> Unit,
+    onWithdrawGold: () -> Unit
 ) {
+    val cs = MaterialTheme.colorScheme
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = ObsidianCard,
+        color = cs.surfaceVariant,
         border = BorderStroke(
             1.dp,
-            Brush.linearGradient(colors = listOf(MoltenGold.copy(alpha = 0.55f), ObsidianOutline))
+            Brush.linearGradient(colors = listOf(cs.primary.copy(alpha = 0.55f), cs.outline))
         ),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Badge,
-                        contentDescription = null,
-                        tint = TacticalCyan,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = "${stringResource(R.string.player_id_label)}: $playerId",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontFamily = MonoFontFamily,
-                        color = TacticalCyan
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Badge,
+                            contentDescription = null,
+                            tint = cs.secondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "${stringResource(R.string.player_id_label)}: ${config.currentPlayerId}",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontFamily = MonoFontFamily,
+                            color = cs.secondary
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.AccountBalanceWallet,
+                            contentDescription = null,
+                            tint = cs.primary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Text(
+                            text = "${formatGoldNumber(config.currentBalance)} G",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = cs.onPrimaryContainer
+                        )
+                    }
                 }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.AccountBalanceWallet,
-                        contentDescription = null,
-                        tint = MoltenGold,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Text(
-                        text = "${formatGoldNumber(balance)} G",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MoltenGoldBright
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    IconButton(
+                        onClick = onCopyId,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("copy_player_id_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ContentCopy,
+                            contentDescription = stringResource(R.string.cd_copy_icon),
+                            tint = cs.onSurfaceVariant
+                        )
+                    }
+                    IconButton(
+                        onClick = onRefresh,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("refresh_balance_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Refresh,
+                            contentDescription = null,
+                            tint = cs.onSurfaceVariant
+                        )
+                    }
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                IconButton(
-                    onClick = onCopyId,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("copy_player_id_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.ContentCopy,
-                        contentDescription = stringResource(R.string.cd_copy_icon),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                IconButton(
-                    onClick = onRefresh,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("refresh_balance_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Refresh,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+            com.example.ui.components.WithdrawGoldButton(
+                canWithdraw = config.canWithdrawGold,
+                sellerHandle = config.formattedHandle,
+                onClick = onWithdrawGold
+            )
         }
     }
 }

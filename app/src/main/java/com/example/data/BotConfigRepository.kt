@@ -21,6 +21,7 @@ class BotConfigRepository(private val context: Context) {
         val PLAYERS_BALANCES = stringPreferencesKey("players_balances_v2")
         val PROMO_CODES = stringPreferencesKey("promo_codes_v2")
         val REDEEMED_CODES = stringPreferencesKey("redeemed_codes_v2")
+        val SELECTED_THEME = stringPreferencesKey("selected_color_theme")
     }
 
     val configFlow: Flow<BotConfig> = context.botConfigDataStore.data.map { prefs ->
@@ -36,6 +37,9 @@ class BotConfigRepository(private val context: Context) {
             ?.filter { it.isNotEmpty() }
             ?.toSet()
             ?: emptySet()
+        val theme = prefs[Keys.SELECTED_THEME]
+            ?.let { name -> runCatching { AppColorTheme.valueOf(name) }.getOrNull() }
+            ?: AppColorTheme.GOLD
 
         BotConfig(
             serverName = "HolyProject",
@@ -43,7 +47,8 @@ class BotConfigRepository(private val context: Context) {
             currentPlayerId = playerId,
             players = playersMap,
             promoCodes = promos,
-            redeemedByPlayer = redeemed
+            redeemedByPlayer = redeemed,
+            selectedTheme = theme
         )
     }
 
@@ -90,6 +95,12 @@ class BotConfigRepository(private val context: Context) {
     suspend fun savePromoCodes(promos: List<PromoCodeItem>) {
         context.botConfigDataStore.edit { prefs ->
             prefs[Keys.PROMO_CODES] = serializePromos(promos)
+        }
+    }
+
+    suspend fun saveTheme(theme: AppColorTheme) {
+        context.botConfigDataStore.edit { prefs ->
+            prefs[Keys.SELECTED_THEME] = theme.name
         }
     }
 

@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>HolyProject — Официальный донат Standoff 2</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Russo+One&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0B0D11;
+      --surface: #12161F;
+      --card: #171C27;
+      --card-elevated: #1F2636;
+      --border: #2B3548;
+      --gold: #F5C04B;
+      --gold-bright: #FFD87A;
+      --gold-dim: rgba(245, 192, 75, 0.14);
+      --cyan: #38BDF8;
+      --cyan-dim: rgba(56, 189, 248, 0.14);
+      --text: #F3F6FA;
+      --muted: #93A1B8;
+      --success: #22C55E;
+      --danger: #EF4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 92% 4%, rgba(245, 192, 75, 0.15), transparent 40%),
+        radial-gradient(circle at 8% 92%, rgba(56, 189, 248, 0.09), transparent 45%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px 14px calc(32px + env(safe-area-inset-bottom));
+      line-height: 1.45;
+    }
+
+    .container {
+      max-width: 540px;
+      margin: 0 auto;
+    }
+
+    .hero {
+      position: relative;
+      background: linear-gradient(145deg, #1B2231 0%, #10141C 100%);
+      border: 1px solid rgba(245, 192, 75, 0.38);
+      border-radius: 22px;
+      padding: 20px;
+      overflow: hidden;
+      margin-bottom: 16px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.38);
+    }
+
+    .hero::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(125deg, rgba(245, 192, 75, 0.14), transparent 55%);
+      pointer-events: none;
+    }
+
+    .hero-top {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--gold-dim);
+      color: var(--gold-bright);
+      border: 1px solid rgba(245, 192, 75, 0.42);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .server-tag {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      background: rgba(11, 13, 17, 0.72);
+      border: 1px solid var(--border);
+      padding: 4px 9px;
+      border-radius: 8px;
+    }
+
+    .brand-row {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .emblem {
+      width: 50px;
+      height: 50px;
+      border-radius: 14px;
+      background: linear-gradient(145deg, rgba(245, 192, 75, 0.24), rgba(245, 192, 75, 0.05));
+      border: 1px solid rgba(245, 192, 75, 0.5);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    h1 {
+      font-family: "Russo One", "Inter", sans-serif;
+      font-size: 26px;
+      font-weight: 400;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text);
+      line-height: 1.15;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .contact-bar {
+      position: relative;
+      padding: 12px 14px;
+      border-radius: 15px;
+      background: rgba(11, 13, 17, 0.78);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .contact-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .contact-label {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .contact-handle {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--gold-bright);
+    }
+
+    .contact-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .contact-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--gold);
+      color: #161004;
+      border: none;
+      border-radius: 11px;
+      padding: 10px 15px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 18px;
+      background: var(--surface);
+      padding: 5px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 10px 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .tab-btn.active {
+      background: var(--card-elevated);
+      color: var(--gold-bright);
+      border-color: rgba(245, 192, 75, 0.38);
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 18px 2px 10px;
+    }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .section-meta {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 11px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 17px;
+      padding: 15px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.18s ease;
+    }
+
+    .card:active {
+      transform: scale(0.985);
+    }
+
+    .card.featured {
+      border-color: rgba(245, 192, 75, 0.58);
+      background: linear-gradient(135deg, rgba(245, 192, 75, 0.11) 0%, var(--card) 62%);
+    }
+
+    .card-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .icon-box {
+      width: 48px;
+      height: 48px;
+      border-radius: 13px;
+      background: var(--card-elevated);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .card.featured .icon-box {
+      background: var(--gold-dim);
+      border-color: rgba(245, 192, 75, 0.45);
+    }
+
+    .card-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .pill {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--gold);
+      color: #161004;
+      text-transform: uppercase;
+    }
+
+    .card-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .price-col {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .price-rub {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--gold-bright);
+    }
+
+    .price-stars {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--cyan);
+      margin-top: 2px;
+    }
+
+    .bot-card {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 14px;
+      border-color: rgba(56, 189, 248, 0.46);
+      background: linear-gradient(145deg, rgba(56, 189, 248, 0.12) 0%, #151B26 56%, rgba(245, 192, 75, 0.09) 100%);
+    }
+
+    .bot-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .bot-icon-box {
+      width: 46px;
+      height: 46px;
+      border-radius: 13px;
+      background: var(--cyan-dim);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .bot-features {
+      list-style: none;
+      display: grid;
+      gap: 7px;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(11, 13, 17, 0.65);
+      border: 1px solid var(--border);
+    }
+
+    .bot-features li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--text);
+    }
+
+    .cta-full {
+      width: 100%;
+      border: none;
+      border-radius: 13px;
+      padding: 13px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      background: var(--gold);
+      color: #161004;
+      cursor: pointer;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 7, 10, 0.8);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 100;
+      padding: 12px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 500px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .modal-title {
+      font-family: "Russo One", "Inter", sans-serif;
+      font-size: 18px;
+      font-weight: 400;
+    }
+
+    .close-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .input {
+      width: 100%;
+      padding: 12px 13px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+
+    .input:focus {
+      border-color: var(--gold);
+    }
+
+    .promo-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-secondary {
+      background: var(--card-elevated);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 12px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .summary-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .status-note {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .status-note.ok { color: var(--success); }
+    .status-note.err { color: var(--danger); }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(20px + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      background: var(--card-elevated);
+      color: var(--text);
+      border: 1px solid rgba(245, 192, 75, 0.45);
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      display: none;
+      z-index: 200;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <section class="hero">
+      <div class="hero-top">
+        <span class="badge">Официальный донат</span>
+        <span class="server-tag">STANDOFF 2</span>
+      </div>
+      <div class="brand-row">
+        <div class="emblem" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2L4 5.5V11.8C4 16.9 7.4 21.1 12 22.5C16.6 21.1 20 16.9 20 11.8V5.5L12 2Z" stroke="#F5C04B" stroke-width="1.8" />
+            <path d="M9 8V16M15 8V16M9 12H15" stroke="#FFD87A" stroke-width="2" stroke-linecap="square" />
+          </svg>
+        </div>
+        <div>
+          <h1>HolyProject</h1>
+          <div class="subtitle">Приватный сервер Standoff 2 — быстрое пополнение</div>
+        </div>
+      </div>
+
+      <div class="contact-bar">
+        <div class="contact-meta">
+          <span class="contact-label">Контакт для покупки</span>
+          <span class="contact-handle">@westlucky</span>
+        </div>
+        <div class="contact-actions">
+          <button class="icon-btn" type="button" onclick="copySeller()" aria-label="Скопировать @westlucky">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+              <rect x="9" y="9" width="11" height="11" rx="2" stroke="currentColor" stroke-width="1.8" />
+              <path d="M5 15H4C2.9 15 2 14.1 2 13V4C2 2.9 2.9 2 4 2H13C14.1 2 15 2.9 15 4V5" stroke="currentColor" stroke-width="1.8" />
+            </svg>
+          </button>
+          <button class="contact-btn" type="button" onclick="openSellerDirect()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+              <path d="M21 3L3 10.5L10 13.2L12.8 20L21 3Z" stroke="#161004" stroke-width="2" stroke-linejoin="round" />
+            </svg>
+            Написать
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <div class="tabs" role="tablist">
+      <button class="tab-btn active" type="button" data-mode="all" onclick="setCurrencyMode('all', this)">Все цены</button>
+      <button class="tab-btn" type="button" data-mode="rub" onclick="setCurrencyMode('rub', this)">Рубли</button>
+      <button class="tab-btn" type="button" data-mode="stars" onclick="setCurrencyMode('stars', this)">Звёзды</button>
+    </div>
+
+    <div class="section-header">
+      <span class="section-title">Пакеты голды</span>
+      <span class="section-meta">Выдача через @westlucky</span>
+    </div>
+
+    <div id="gold-list" class="grid"></div>
+
+    <div class="section-header">
+      <span class="section-title">Особое предложение</span>
+      <span class="section-meta">HTML + Supabase</span>
+    </div>
+
+    <div id="bot-container"></div>
+  </div>
+
+  <div id="order-modal" class="modal-backdrop" onclick="if(event.target === this) closeModal()">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <div class="modal-title" id="m-title">Оформление</div>
+          <div class="subtitle">HolyProject — покупка через @westlucky</div>
+        </div>
+        <button class="close-btn" type="button" onclick="closeModal()" aria-label="Закрыть">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <path d="M6 6L18 18M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+
+      <div>
+        <label class="field-label">Способ оплаты</label>
+        <div class="tabs" style="grid-template-columns:1fr 1fr;margin-bottom:0;">
+          <button id="pay-rub-btn" class="tab-btn active" type="button" onclick="setModalPay('rub')">Рубли (₽)</button>
+          <button id="pay-stars-btn" class="tab-btn" type="button" onclick="setModalPay('stars')">Telegram Звёзды</button>
+        </div>
+      </div>
+
+      <div>
+        <label class="field-label" for="game-id">Игровой ID или никнейм</label>
+        <input id="game-id" class="input" type="text" placeholder="Например: 10492817" />
+      </div>
+
+      <div>
+        <label class="field-label" for="promo-input">Промокод (необязательно)</label>
+        <div class="promo-row">
+          <input id="promo-input" class="input" type="text" placeholder="Введите промокод" />
+          <button class="btn-secondary" type="button" onclick="applyPromo()">Применить</button>
+        </div>
+        <div id="promo-status" class="status-note"></div>
+      </div>
+
+      <div class="summary-box">
+        <div>
+          <div style="font-size:12px;color:var(--muted);">Итого к оплате</div>
+          <div id="m-total" style="font-size:21px;font-weight:800;color:var(--gold-bright);">0 руб</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:11px;color:var(--muted);">Оплата через</div>
+          <div style="font-size:14px;font-weight:700;color:var(--text);">@westlucky</div>
+        </div>
+      </div>
+
+      <button class="cta-full" type="button" onclick="submitOrder()">Написать @westlucky и оформить</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // Вставьте публичный Project URL и anon key из Supabase -> Project Settings -> API
+    // (таблицы защищены политиками RLS из supabase.sql)
+    const CONFIG = {
+      serverName: "HolyProject",
+      sellerHandle: "westlucky",
+      supabaseUrl: "https://YOUR_PROJECT.supabase.co",
+      supabaseAnonKey: "YOUR_SUPABASE_ANON_KEY"
+    };
+
+    const LOCAL_PROMOS = {
+      "HOLY10": 10
+    };
+
+    const PACKAGES = [
+      { id: "gold_5000", title: "5 000 голды", sub: "Стартовый набор", rub: 39, stars: 15, type: "gold", badge: "", tier: 1 },
+      { id: "gold_10000", title: "10 000 голды", sub: "Популярный выбор", rub: 59, stars: 30, type: "gold", badge: "ТОП", tier: 2 },
+      { id: "gold_20000", title: "20 000 голды", sub: "Запас на редкие скины", rub: 99, stars: 50, type: "gold", badge: "", tier: 3 },
+      { id: "gold_100000", title: "100 000 голды", sub: "Максимальная выгода", rub: 259, stars: 150, type: "gold", badge: "ВЫГОДНО", featured: true, tier: 4 },
+      { id: "donate_bot_promo", title: "Донат Бот С Созданием Промокодов", sub: "Готовый Telegram-бот на HTML с базой Supabase", rub: 500, stars: 300, type: "bot", badge: "ПОД КЛЮЧ", featured: true }
+    ];
+
+    let currencyMode = "all";
+    let selectedPkg = null;
+    let modalPay = "rub";
+    let activePromo = null;
+    let supabaseClient = null;
+
+    if (window.Telegram && window.Telegram.WebApp) {
+      window.Telegram.WebApp.ready();
+      window.Telegram.WebApp.expand();
+      if (window.Telegram.WebApp.setHeaderColor) {
+        window.Telegram.WebApp.setHeaderColor("#0B0D11");
+      }
+      if (window.Telegram.WebApp.setBackgroundColor) {
+        window.Telegram.WebApp.setBackgroundColor("#0B0D11");
+      }
+    }
+
+    if (
+      window.supabase &&
+      CONFIG.supabaseUrl.startsWith("https://") &&
+      !CONFIG.supabaseUrl.includes("YOUR_PROJECT") &&
+      CONFIG.supabaseAnonKey &&
+      !CONFIG.supabaseAnonKey.includes("YOUR_SUPABASE")
+    ) {
+      supabaseClient = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => { el.style.display = "none"; }, 2600);
+    }
+
+    function goldSvg(tier) {
+      const topBar = tier >= 2
+        ? '<path d="M7.5 12.5L9.5 7.5H14.5L16.5 12.5Z" stroke="#FFD87A" stroke-width="1.8" stroke-linejoin="round"/>'
+        : "";
+      const rays = tier >= 3
+        ? '<path d="M12 3V5.5" stroke="#FFD87A" stroke-width="1.8" stroke-linecap="round"/>'
+        : "";
+      const sideRays = tier >= 4
+        ? '<path d="M5.5 6L7.3 7.5M18.5 6L16.7 7.5" stroke="#FFD87A" stroke-width="1.8" stroke-linecap="round"/>'
+        : "";
+      return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none">' +
+        '<path d="M4 18.5L6.8 12.5H17.2L20 18.5H4Z" fill="rgba(245,192,75,0.18)" stroke="#F5C04B" stroke-width="1.8" stroke-linejoin="round"/>' +
+        topBar + rays + sideRays +
+        "</svg>";
+    }
+
+    function botSvg() {
+      return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none">' +
+        '<rect x="4" y="7" width="16" height="12" rx="3" stroke="#38BDF8" stroke-width="1.8"/>' +
+        '<path d="M12 3V7M9 13H9.01M15 13H15.01M9.5 16H14.5" stroke="#38BDF8" stroke-width="2" stroke-linecap="round"/>' +
+        "</svg>";
+    }
+
+    function checkSvg() {
+      return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M5 12.5L9.5 17L19 7.5" stroke="#38BDF8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    }
+
+    function formatPriceHtml(pkg) {
+      if (currencyMode === "rub") {
+        return '<div class="price-rub">' + pkg.rub + " руб</div>";
+      }
+      if (currencyMode === "stars") {
+        return '<div class="price-stars" style="font-size:16px;font-weight:800;">' + pkg.stars + " звезд</div>";
+      }
+      return '<div class="price-rub">' + pkg.rub + ' руб</div><div class="price-stars">' + pkg.stars + " звезд</div>";
+    }
+
+    function renderCatalog() {
+      const goldList = document.getElementById("gold-list");
+      goldList.innerHTML = "";
+
+      PACKAGES.filter(p => p.type === "gold").forEach(pkg => {
+        const card = document.createElement("div");
+        card.className = "card" + (pkg.featured ? " featured" : "");
+        card.onclick = () => openOrder(pkg.id);
+        card.innerHTML =
+          '<div class="card-left">' +
+            '<div class="icon-box">' + goldSvg(pkg.tier) + "</div>" +
+            "<div>" +
+              '<div class="card-title-row">' +
+                '<span class="card-title">' + pkg.title + "</span>" +
+                (pkg.badge ? '<span class="pill">' + pkg.badge + "</span>" : "") +
+              "</div>" +
+              '<div class="card-sub">' + pkg.sub + "</div>" +
+            "</div>" +
+          "</div>" +
+          '<div class="price-col">' + formatPriceHtml(pkg) + "</div>";
+        goldList.appendChild(card);
+      });
+
+      const botPkg = PACKAGES.find(p => p.type === "bot");
+      const botContainer = document.getElementById("bot-container");
+      botContainer.innerHTML =
+        '<div class="card bot-card" onclick="openOrder(\'' + botPkg.id + '\')">' +
+          '<div class="bot-top">' +
+            '<div class="card-left" style="align-items:flex-start;">' +
+              '<div class="bot-icon-box">' + botSvg() + "</div>" +
+              "<div>" +
+                '<span class="pill" style="background:var(--cyan);color:#041521;">' + botPkg.badge + "</span>" +
+                '<div class="card-title" style="margin-top:6px;">' + botPkg.title + "</div>" +
+                '<div class="card-sub">' + botPkg.sub + "</div>" +
+              "</div>" +
+            "</div>" +
+            '<div class="price-col">' + formatPriceHtml(botPkg) + "</div>" +
+          "</div>" +
+          '<ul class="bot-features">' +
+            "<li>" + checkSvg() + " HTML витрина для Telegram Mini App</li>" +
+            "<li>" + checkSvg() + " Создание и проверка промокодов в Supabase</li>" +
+            "<li>" + checkSvg() + " Оплата в рублях и Telegram Звёздах через @" + CONFIG.sellerHandle + "</li>" +
+          "</ul>" +
+          '<button class="cta-full" type="button">Заказать донат-бота</button>' +
+        "</div>";
+    }
+
+    function setCurrencyMode(mode, btn) {
+      currencyMode = mode;
+      document.querySelectorAll(".tabs[role='tablist'] .tab-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      renderCatalog();
+    }
+
+    function openOrder(pkgId) {
+      selectedPkg = PACKAGES.find(p => p.id === pkgId);
+      activePromo = null;
+      modalPay = currencyMode === "stars" ? "stars" : "rub";
+      document.getElementById("m-title").textContent = selectedPkg.title;
+      document.getElementById("promo-input").value = "";
+      document.getElementById("promo-status").textContent = "";
+      document.getElementById("promo-status").className = "status-note";
+      updateModalButtons();
+      updateModalTotal();
+      document.getElementById("order-modal").classList.add("open");
+    }
+
+    function closeModal() {
+      document.getElementById("order-modal").classList.remove("open");
+    }
+
+    function setModalPay(mode) {
+      modalPay = mode;
+      updateModalButtons();
+      updateModalTotal();
+    }
+
+    function updateModalButtons() {
+      document.getElementById("pay-rub-btn").classList.toggle("active", modalPay === "rub");
+      document.getElementById("pay-stars-btn").classList.toggle("active", modalPay === "stars");
+    }
+
+    function getFinalAmount(base) {
+      if (!activePromo) return base;
+      return Math.max(1, Math.floor((base * (100 - activePromo.discount)) / 100));
+    }
+
+    function updateModalTotal() {
+      if (!selectedPkg) return;
+      const totalEl = document.getElementById("m-total");
+      if (modalPay === "rub") {
+        totalEl.textContent = getFinalAmount(selectedPkg.rub) + " руб";
+        totalEl.style.color = "var(--gold-bright)";
+      } else {
+        totalEl.textContent = getFinalAmount(selectedPkg.stars) + " звезд";
+        totalEl.style.color = "var(--cyan)";
+      }
+    }
+
+    async function applyPromo() {
+      const code = document.getElementById("promo-input").value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+      const status = document.getElementById("promo-status");
+      if (!code) {
+        activePromo = null;
+        status.textContent = "";
+        updateModalTotal();
+        return;
+      }
+
+      if (supabaseClient) {
+        try {
+          const { data, error } = await supabaseClient
+            .from("promo_codes")
+            .select("code, discount_percent, max_uses, current_uses, is_active")
+            .eq("code", code)
+            .eq("is_active", true)
+            .maybeSingle();
+
+          if (!error && data && (data.max_uses === null || data.current_uses < data.max_uses)) {
+            activePromo = { code: data.code, discount: data.discount_percent };
+            status.textContent = "Промокод " + data.code + " применен: скидка " + data.discount_percent + "%";
+            status.className = "status-note ok";
+            updateModalTotal();
+            return;
+          }
+        } catch (e) {
+          // Fallback to local promo map
+        }
+      }
+
+      if (LOCAL_PROMOS[code]) {
+        activePromo = { code: code, discount: LOCAL_PROMOS[code] };
+        status.textContent = "Промокод " + code + " применен: скидка " + LOCAL_PROMOS[code] + "%";
+        status.className = "status-note ok";
+      } else {
+        activePromo = null;
+        status.textContent = "Промокод не найден или неактивен";
+        status.className = "status-note err";
+      }
+      updateModalTotal();
+    }
+
+    async function submitOrder() {
+      if (!selectedPkg) return;
+      const gameId = document.getElementById("game-id").value.trim();
+      const amountRub = getFinalAmount(selectedPkg.rub);
+      const amountStars = getFinalAmount(selectedPkg.stars);
+      const tgUser = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.user
+        ? (window.Telegram.WebApp.initDataUnsafe.user.username || String(window.Telegram.WebApp.initDataUnsafe.user.id))
+        : "guest";
+
+      if (supabaseClient) {
+        try {
+          await supabaseClient.from("orders").insert({
+            telegram_username: tgUser,
+            game_id: gameId || null,
+            item_title: selectedPkg.title,
+            payment_method: modalPay,
+            amount_rub: amountRub,
+            amount_stars: amountStars,
+            promo_code: activePromo ? activePromo.code : null,
+            status: "pending"
+          });
+        } catch (e) {
+          // Proceed to seller chat even if Supabase logging is unavailable
+        }
+      }
+
+      const sumText = modalPay === "rub" ? (amountRub + " руб") : (amountStars + " звезд");
+      const msg = [
+        "Заявка — " + CONFIG.serverName,
+        "Товар: " + selectedPkg.title,
+        "Оплата: " + sumText,
+        gameId ? ("ID / Ник: " + gameId) : null,
+        activePromo ? ("Промокод: " + activePromo.code + " (-" + activePromo.discount + "%)") : null
+      ].filter(Boolean).join("\n");
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(msg).catch(() => {});
+      }
+
+      const url = "https://t.me/" + CONFIG.sellerHandle + "?text=" + encodeURIComponent(msg);
+      showToast("Переход к @" + CONFIG.sellerHandle);
+      if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.openTelegramLink) {
+        window.Telegram.WebApp.openTelegramLink(url);
+      } else {
+        window.open(url, "_blank");
+      }
+      closeModal();
+    }
+
+    function copySeller() {
+      const handle = "@" + CONFIG.sellerHandle;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(handle).then(() => showToast("Контакт скопирован: " + handle));
+      } else {
+        showToast(handle);
+      }
+    }
+
+    function openSellerDirect() {
+      const url = "https://t.me/" + CONFIG.sellerHandle;
+      if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.openTelegramLink) {
+        window.Telegram.WebApp.openTelegramLink(url);
+      } else {
+        window.open(url, "_blank");
+      }
+    }
+
+    renderCatalog();
+  </script>
+</body>
+</html>

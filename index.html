@@ -8,7 +8,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Russo+One&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&family=Russo+One&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #0B0D11;
@@ -27,12 +27,7 @@
       --danger: #EF4444;
     }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      -webkit-tap-highlight-color: transparent;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
     body {
       font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -42,13 +37,45 @@
         var(--bg);
       color: var(--text);
       min-height: 100vh;
-      padding: 16px 14px calc(32px + env(safe-area-inset-bottom));
+      padding: 14px 14px calc(86px + env(safe-area-inset-bottom));
       line-height: 1.45;
     }
 
-    .container {
-      max-width: 540px;
-      margin: 0 auto;
+    .container { max-width: 540px; margin: 0 auto; }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .player-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 11px 14px;
+      margin-bottom: 14px;
+      cursor: pointer;
+    }
+
+    .player-id-text {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--cyan);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .balance-pill {
+      background: var(--gold-dim);
+      border: 1px solid rgba(245, 192, 75, 0.42);
+      color: var(--gold-bright);
+      border-radius: 9px;
+      padding: 5px 11px;
+      font-size: 13px;
+      font-weight: 800;
     }
 
     .hero {
@@ -82,7 +109,6 @@
     .badge {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
       background: var(--gold-dim);
       color: var(--gold-bright);
       border: 1px solid rgba(245, 192, 75, 0.42);
@@ -134,11 +160,7 @@
       line-height: 1.15;
     }
 
-    .subtitle {
-      font-size: 13px;
-      color: var(--muted);
-      margin-top: 2px;
-    }
+    .subtitle { font-size: 13px; color: var(--muted); margin-top: 2px; }
 
     .contact-bar {
       position: relative;
@@ -152,32 +174,9 @@
       gap: 10px;
     }
 
-    .contact-meta {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      min-width: 0;
-    }
-
-    .contact-label {
-      font-size: 11px;
-      color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }
-
-    .contact-handle {
-      font-size: 16px;
-      font-weight: 800;
-      color: var(--gold-bright);
-    }
-
-    .contact-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-shrink: 0;
-    }
+    .contact-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; display: block; }
+    .contact-handle { font-size: 16px; font-weight: 800; color: var(--gold-bright); }
+    .contact-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 
     .icon-btn {
       width: 40px;
@@ -225,7 +224,6 @@
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
-      transition: all 0.16s ease;
     }
 
     .tab-btn.active {
@@ -241,24 +239,9 @@
       margin: 18px 2px 10px;
     }
 
-    .section-title {
-      font-size: 12px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--muted);
-    }
-
-    .section-meta {
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    .grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 11px;
-    }
+    .section-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+    .section-meta { font-size: 12px; color: var(--muted); }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 11px; }
 
     .card {
       background: var(--card);
@@ -270,11 +253,6 @@
       justify-content: space-between;
       gap: 12px;
       cursor: pointer;
-      transition: transform 0.14s ease, border-color 0.18s ease;
-    }
-
-    .card:active {
-      transform: scale(0.985);
     }
 
     .card.featured {
@@ -282,76 +260,23 @@
       background: linear-gradient(135deg, rgba(245, 192, 75, 0.11) 0%, var(--card) 62%);
     }
 
-    .card-left {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      min-width: 0;
-    }
-
+    .card-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
     .icon-box {
-      width: 48px;
-      height: 48px;
-      border-radius: 13px;
-      background: var(--card-elevated);
-      border: 1px solid var(--border);
-      display: grid;
-      place-items: center;
-      flex-shrink: 0;
+      width: 48px; height: 48px; border-radius: 13px;
+      background: var(--card-elevated); border: 1px solid var(--border);
+      display: grid; place-items: center; flex-shrink: 0;
     }
-
-    .card.featured .icon-box {
-      background: var(--gold-dim);
-      border-color: rgba(245, 192, 75, 0.45);
-    }
-
-    .card-title-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .card-title {
-      font-size: 16px;
-      font-weight: 700;
-      color: var(--text);
-    }
-
+    .card.featured .icon-box { background: var(--gold-dim); border-color: rgba(245, 192, 75, 0.45); }
+    .card-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .card-title { font-size: 16px; font-weight: 700; color: var(--text); }
     .pill {
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: 0.06em;
-      padding: 2px 7px;
-      border-radius: 6px;
-      background: var(--gold);
-      color: #161004;
-      text-transform: uppercase;
+      font-size: 10px; font-weight: 800; letter-spacing: 0.06em;
+      padding: 2px 7px; border-radius: 6px; background: var(--gold); color: #161004; text-transform: uppercase;
     }
-
-    .card-sub {
-      font-size: 12px;
-      color: var(--muted);
-      margin-top: 2px;
-    }
-
-    .price-col {
-      text-align: right;
-      flex-shrink: 0;
-    }
-
-    .price-rub {
-      font-size: 16px;
-      font-weight: 800;
-      color: var(--gold-bright);
-    }
-
-    .price-stars {
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--cyan);
-      margin-top: 2px;
-    }
+    .card-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .price-col { text-align: right; flex-shrink: 0; }
+    .price-rub { font-size: 16px; font-weight: 800; color: var(--gold-bright); }
+    .price-stars { font-size: 12px; font-weight: 600; color: var(--cyan); margin-top: 2px; }
 
     .bot-card {
       flex-direction: column;
@@ -360,247 +285,297 @@
       border-color: rgba(56, 189, 248, 0.46);
       background: linear-gradient(145deg, rgba(56, 189, 248, 0.12) 0%, #151B26 56%, rgba(245, 192, 75, 0.09) 100%);
     }
-
-    .bot-top {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
+    .bot-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
     .bot-icon-box {
-      width: 46px;
-      height: 46px;
-      border-radius: 13px;
-      background: var(--cyan-dim);
-      border: 1px solid rgba(56, 189, 248, 0.45);
-      display: grid;
-      place-items: center;
-      flex-shrink: 0;
+      width: 46px; height: 46px; border-radius: 13px;
+      background: var(--cyan-dim); border: 1px solid rgba(56, 189, 248, 0.45);
+      display: grid; place-items: center; flex-shrink: 0;
     }
-
     .bot-features {
-      list-style: none;
-      display: grid;
-      gap: 7px;
-      padding: 12px;
-      border-radius: 12px;
-      background: rgba(11, 13, 17, 0.65);
+      list-style: none; display: grid; gap: 7px; padding: 12px;
+      border-radius: 12px; background: rgba(11, 13, 17, 0.65); border: 1px solid var(--border);
+    }
+    .bot-features li { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text); }
+
+    .panel {
+      background: var(--card);
       border: 1px solid var(--border);
-    }
-
-    .bot-features li {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 12.5px;
-      color: var(--text);
-    }
-
-    .cta-full {
-      width: 100%;
-      border: none;
-      border-radius: 13px;
-      padding: 13px 16px;
-      font-size: 14px;
-      font-weight: 700;
-      background: var(--gold);
-      color: #161004;
-      cursor: pointer;
-    }
-
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(5, 7, 10, 0.8);
-      backdrop-filter: blur(6px);
-      display: none;
-      align-items: flex-end;
-      justify-content: center;
-      z-index: 100;
-      padding: 12px;
-    }
-
-    .modal-backdrop.open {
-      display: flex;
-    }
-
-    .modal {
-      width: 100%;
-      max-width: 500px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 22px;
-      padding: 20px;
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 14px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
-    }
-
-    .modal-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
       gap: 12px;
     }
+    .panel.admin-border { border-color: rgba(56, 189, 248, 0.55); }
+    .panel-title { font-size: 16px; font-weight: 700; color: var(--text); }
 
-    .modal-title {
-      font-family: "Russo One", "Inter", sans-serif;
-      font-size: 18px;
-      font-weight: 400;
-    }
-
-    .close-btn {
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--card);
-      color: var(--muted);
-      cursor: pointer;
-      display: grid;
-      place-items: center;
-    }
-
-    .field-label {
-      display: block;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--muted);
-      margin-bottom: 6px;
-    }
-
+    .field-label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
     .input {
-      width: 100%;
-      padding: 12px 13px;
-      border-radius: 11px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--text);
-      font-size: 14px;
-      outline: none;
+      width: 100%; padding: 12px 13px; border-radius: 11px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 14px; outline: none;
     }
-
-    .input:focus {
-      border-color: var(--gold);
+    .input:focus { border-color: var(--gold); }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .chip-wrap { display: flex; flex-wrap: wrap; gap: 7px; }
+    .chip {
+      background: var(--card-elevated); border: 1px solid var(--border); color: var(--gold-bright);
+      border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
     }
-
-    .promo-row {
-      display: flex;
-      gap: 8px;
+    .cta-full {
+      width: 100%; border: none; border-radius: 13px; padding: 13px 16px;
+      font-size: 14px; font-weight: 700; background: var(--gold); color: #161004; cursor: pointer;
     }
-
+    .cta-cyan { background: var(--cyan); color: #051621; }
     .btn-secondary {
-      background: var(--card-elevated);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 12px 14px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      white-space: nowrap;
+      background: var(--card-elevated); color: var(--text); border: 1px solid var(--border);
+      border-radius: 11px; padding: 12px 14px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;
     }
 
-    .summary-box {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 13px 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+    .terminal-box {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; font-family: "JetBrains Mono", monospace; font-size: 11.5px;
+      display: flex; flex-direction: column; gap: 4px; max-height: 190px; overflow-y: auto;
     }
+    .log-ok { color: var(--success); }
+    .log-err { color: var(--danger); }
+    .log-info { color: var(--muted); }
 
-    .status-note {
-      font-size: 12px;
-      color: var(--muted);
-      margin-top: 6px;
+    .promo-item {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--bg); border: 1px solid var(--border); border-radius: 11px; padding: 10px 12px;
     }
+    .promo-code-mono { font-family: "JetBrains Mono", monospace; font-size: 13px; font-weight: 700; color: var(--gold-bright); }
+    .del-btn { background: transparent; border: none; color: var(--danger); font-size: 12px; font-weight: 700; cursor: pointer; padding: 6px 8px; }
 
+    .status-note { font-size: 12px; color: var(--muted); }
     .status-note.ok { color: var(--success); }
     .status-note.err { color: var(--danger); }
 
-    .toast {
+    .bottom-nav {
       position: fixed;
-      left: 50%;
-      bottom: calc(20px + env(safe-area-inset-bottom));
-      transform: translateX(-50%);
-      background: var(--card-elevated);
-      color: var(--text);
-      border: 1px solid rgba(245, 192, 75, 0.45);
+      left: 0; right: 0; bottom: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+      display: flex;
+      justify-content: center;
+      z-index: 80;
+    }
+    .bottom-nav-inner {
+      width: 100%;
+      max-width: 540px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .nav-btn {
+      background: transparent;
+      border: 1px solid transparent;
       border-radius: 12px;
-      padding: 10px 16px;
+      padding: 10px 12px;
+      color: var(--muted);
       font-size: 13px;
-      font-weight: 600;
-      display: none;
-      z-index: 200;
-      white-space: nowrap;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .nav-btn.active {
+      background: var(--gold-dim);
+      border-color: rgba(245, 192, 75, 0.38);
+      color: var(--gold-bright);
+    }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(5, 7, 10, 0.82); backdrop-filter: blur(6px);
+      display: none; align-items: flex-end; justify-content: center; z-index: 120; padding: 12px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 500px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 22px; padding: 20px; display: flex; flex-direction: column; gap: 14px;
+    }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .modal-title { font-family: "Russo One", "Inter", sans-serif; font-size: 18px; font-weight: 400; }
+    .close-btn {
+      width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--card); color: var(--muted); cursor: pointer; display: grid; place-items: center;
+    }
+    .promo-row { display: flex; gap: 8px; }
+    .summary-box {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 13px 14px; display: flex; align-items: center; justify-content: space-between;
+    }
+
+    .toast {
+      position: fixed; left: 50%; bottom: calc(78px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+      background: var(--card-elevated); color: var(--text); border: 1px solid rgba(245, 192, 75, 0.45);
+      border-radius: 12px; padding: 10px 16px; font-size: 13px; font-weight: 600; display: none; z-index: 200; white-space: nowrap;
     }
   </style>
 </head>
 <body>
   <div class="container">
-    <section class="hero">
-      <div class="hero-top">
-        <span class="badge">Официальный донат</span>
-        <span class="server-tag">STANDOFF 2</span>
-      </div>
-      <div class="brand-row">
-        <div class="emblem" aria-hidden="true">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
-            <path d="M12 2L4 5.5V11.8C4 16.9 7.4 21.1 12 22.5C16.6 21.1 20 16.9 20 11.8V5.5L12 2Z" stroke="#F5C04B" stroke-width="1.8" />
-            <path d="M9 8V16M15 8V16M9 12H15" stroke="#FFD87A" stroke-width="2" stroke-linecap="square" />
-          </svg>
-        </div>
-        <div>
-          <h1>HolyProject</h1>
-          <div class="subtitle">Приватный сервер Standoff 2 — быстрое пополнение</div>
-        </div>
-      </div>
+    <div class="player-strip" onclick="copyMyId()">
+      <span class="player-id-text">
+        <span>ID: <strong id="top-player-id">10482915</strong></span>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+          <rect x="9" y="9" width="11" height="11" rx="2" stroke="currentColor" stroke-width="1.8" />
+          <path d="M5 15H4C2.9 15 2 14.1 2 13V4C2 2.9 2.9 2 4 2H13C14.1 2 15 2.9 15 4V5" stroke="currentColor" stroke-width="1.8" />
+        </svg>
+      </span>
+      <span class="balance-pill" id="top-balance">0 G</span>
+    </div>
 
-      <div class="contact-bar">
-        <div class="contact-meta">
-          <span class="contact-label">Контакт для покупки</span>
-          <span class="contact-handle">@westlucky</span>
+    <!-- STORE VIEW -->
+    <main id="view-store" class="view active">
+      <section class="hero">
+        <div class="hero-top">
+          <span class="badge">Официальный донат</span>
+          <span class="server-tag">STANDOFF 2</span>
         </div>
-        <div class="contact-actions">
-          <button class="icon-btn" type="button" onclick="copySeller()" aria-label="Скопировать @westlucky">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-              <rect x="9" y="9" width="11" height="11" rx="2" stroke="currentColor" stroke-width="1.8" />
-              <path d="M5 15H4C2.9 15 2 14.1 2 13V4C2 2.9 2.9 2 4 2H13C14.1 2 15 2.9 15 4V5" stroke="currentColor" stroke-width="1.8" />
+        <div class="brand-row">
+          <div class="emblem" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+              <path d="M12 2L4 5.5V11.8C4 16.9 7.4 21.1 12 22.5C16.6 21.1 20 16.9 20 11.8V5.5L12 2Z" stroke="#F5C04B" stroke-width="1.8" />
+              <path d="M9 8V16M15 8V16M9 12H15" stroke="#FFD87A" stroke-width="2" stroke-linecap="square" />
             </svg>
-          </button>
-          <button class="contact-btn" type="button" onclick="openSellerDirect()">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
-              <path d="M21 3L3 10.5L10 13.2L12.8 20L21 3Z" stroke="#161004" stroke-width="2" stroke-linejoin="round" />
-            </svg>
-            Написать
-          </button>
+          </div>
+          <div>
+            <h1>HolyProject</h1>
+            <div class="subtitle">Приватный сервер Standoff 2 — быстрое пополнение</div>
+          </div>
+        </div>
+
+        <div class="contact-bar">
+          <div>
+            <span class="contact-label">Контакт для покупки</span>
+            <span class="contact-handle">@westlucky</span>
+          </div>
+          <div class="contact-actions">
+            <button class="icon-btn" type="button" onclick="copySeller()" aria-label="Скопировать @westlucky">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                <rect x="9" y="9" width="11" height="11" rx="2" stroke="currentColor" stroke-width="1.8" />
+                <path d="M5 15H4C2.9 15 2 14.1 2 13V4C2 2.9 2.9 2 4 2H13C14.1 2 15 2.9 15 4V5" stroke="currentColor" stroke-width="1.8" />
+              </svg>
+            </button>
+            <button class="contact-btn" type="button" onclick="openSellerDirect()">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+                <path d="M21 3L3 10.5L10 13.2L12.8 20L21 3Z" stroke="#161004" stroke-width="2" stroke-linejoin="round" />
+              </svg>
+              Написать
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" type="button" data-mode="all" onclick="setCurrencyMode('all', this)">Все цены</button>
+        <button class="tab-btn" type="button" data-mode="rub" onclick="setCurrencyMode('rub', this)">Рубли</button>
+        <button class="tab-btn" type="button" data-mode="stars" onclick="setCurrencyMode('stars', this)">Звёзды</button>
+      </div>
+
+      <div class="section-header">
+        <span class="section-title">Пакеты голды</span>
+        <span class="section-meta">Выдача через @westlucky</span>
+      </div>
+      <div id="gold-list" class="grid"></div>
+
+      <div class="section-header">
+        <span class="section-title">Особое предложение</span>
+        <span class="section-meta">Под ключ</span>
+      </div>
+      <div id="bot-container"></div>
+    </main>
+
+    <!-- PROMO & ADMIN CONSOLE VIEW -->
+    <main id="view-promo" class="view">
+      <div class="panel">
+        <div class="panel-title">Активация промокода</div>
+        <div class="subtitle">Введите промокод для получения голды на баланс или скидки</div>
+        <input id="main-promo-input" class="input" type="text" placeholder="Введите промокод" />
+        <button class="cta-full" type="button" onclick="activateMainPromo()">Активировать</button>
+        <div id="main-promo-feedback" class="status-note"></div>
+      </div>
+
+      <div id="admin-console" style="display:none;">
+        <div class="panel admin-border">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <div>
+              <div class="panel-title" style="color:var(--cyan);">Админ-консоль HolyProject</div>
+              <div class="subtitle">Выдача голды по ID и создание промокодов</div>
+            </div>
+            <button class="btn-secondary" type="button" onclick="closeAdmin()">Закрыть</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title" style="color:var(--gold-bright);">Выдача голды по ID</div>
+          <div class="row-2">
+            <div>
+              <label class="field-label" for="adm-target-id">ID игрока</label>
+              <input id="adm-target-id" class="input" type="text" placeholder="ID игрока" />
+            </div>
+            <div>
+              <label class="field-label" for="adm-gold-amount">Сумма голды</label>
+              <input id="adm-gold-amount" class="input" type="number" value="5000" />
+            </div>
+          </div>
+          <div class="chip-wrap">
+            <button class="chip" type="button" onclick="setGoldPreset(5000)">+5 000 G</button>
+            <button class="chip" type="button" onclick="setGoldPreset(10000)">+10 000 G</button>
+            <button class="chip" type="button" onclick="setGoldPreset(20000)">+20 000 G</button>
+            <button class="chip" type="button" onclick="setGoldPreset(100000)">+100 000 G</button>
+          </div>
+          <div id="known-ids-wrap" class="chip-wrap"></div>
+          <button class="cta-full" type="button" onclick="adminGiveGold()">Выдать на баланс</button>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title" style="color:var(--cyan);">Создать промокод для игроков</div>
+          <div class="tabs" style="grid-template-columns:1fr 1fr;margin-bottom:0;">
+            <button id="adm-type-gold" class="tab-btn active" type="button" onclick="setAdminPromoType('gold')">Голда на баланс</button>
+            <button id="adm-type-discount" class="tab-btn" type="button" onclick="setAdminPromoType('discount')">Скидка %</button>
+          </div>
+          <div>
+            <label class="field-label" for="adm-promo-code">Любой текст промокода</label>
+            <input id="adm-promo-code" class="input" type="text" placeholder="Например: HOLY5000" />
+          </div>
+          <div class="row-2">
+            <div>
+              <label class="field-label" id="adm-val-label" for="adm-promo-val">Голда (G)</label>
+              <input id="adm-promo-val" class="input" type="number" value="5000" />
+            </div>
+            <div>
+              <label class="field-label" for="adm-promo-limit">Лимит активаций</label>
+              <input id="adm-promo-limit" class="input" type="number" value="100" />
+            </div>
+          </div>
+          <button class="cta-full cta-cyan" type="button" onclick="adminCreatePromo()">Создать промокод</button>
+          <div id="admin-promo-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title" style="color:var(--success);">Консоль команд</div>
+          <div id="terminal-log" class="terminal-box"></div>
+          <div class="promo-row">
+            <input id="terminal-input" class="input" type="text" placeholder="/help, /givegold ID сумма, /createpromo КОД сумма" />
+            <button class="btn-secondary" type="button" onclick="runTerminal()">OK</button>
+          </div>
         </div>
       </div>
-    </section>
-
-    <div class="tabs" role="tablist">
-      <button class="tab-btn active" type="button" data-mode="all" onclick="setCurrencyMode('all', this)">Все цены</button>
-      <button class="tab-btn" type="button" data-mode="rub" onclick="setCurrencyMode('rub', this)">Рубли</button>
-      <button class="tab-btn" type="button" data-mode="stars" onclick="setCurrencyMode('stars', this)">Звёзды</button>
-    </div>
-
-    <div class="section-header">
-      <span class="section-title">Пакеты голды</span>
-      <span class="section-meta">Выдача через @westlucky</span>
-    </div>
-
-    <div id="gold-list" class="grid"></div>
-
-    <div class="section-header">
-      <span class="section-title">Особое предложение</span>
-      <span class="section-meta">HTML + Supabase</span>
-    </div>
-
-    <div id="bot-container"></div>
+    </main>
   </div>
+
+  <nav class="bottom-nav">
+    <div class="bottom-nav-inner">
+      <button id="nav-store" class="nav-btn active" type="button" onclick="switchView('store')">Магазин</button>
+      <button id="nav-promo" class="nav-btn" type="button" onclick="switchView('promo')">Промокод</button>
+    </div>
+  </nav>
 
   <div id="order-modal" class="modal-backdrop" onclick="if(event.target === this) closeModal()">
     <div class="modal">
@@ -625,15 +600,15 @@
       </div>
 
       <div>
-        <label class="field-label" for="game-id">Игровой ID или никнейм</label>
-        <input id="game-id" class="input" type="text" placeholder="Например: 10492817" />
+        <label class="field-label" for="game-id">Игровой ID в HolyProject</label>
+        <input id="game-id" class="input" type="text" placeholder="Ваш ID" />
       </div>
 
       <div>
-        <label class="field-label" for="promo-input">Промокод (необязательно)</label>
+        <label class="field-label" for="promo-input">Промокод на скидку (необязательно)</label>
         <div class="promo-row">
-          <input id="promo-input" class="input" type="text" placeholder="Введите промокод" />
-          <button class="btn-secondary" type="button" onclick="applyPromo()">Применить</button>
+          <input id="promo-input" class="input" type="text" placeholder="Введите код скидки" />
+          <button class="btn-secondary" type="button" onclick="applyOrderPromo()">Применить</button>
         </div>
         <div id="promo-status" class="status-note"></div>
       </div>
@@ -656,17 +631,12 @@
   <div id="toast" class="toast"></div>
 
   <script>
-    // Вставьте публичный Project URL и anon key из Supabase -> Project Settings -> API
-    // (таблицы защищены политиками RLS из supabase.sql)
     const CONFIG = {
       serverName: "HolyProject",
       sellerHandle: "westlucky",
+      adminPromoCode: "HolyProjectDHDJE",
       supabaseUrl: "https://YOUR_PROJECT.supabase.co",
       supabaseAnonKey: "YOUR_SUPABASE_ANON_KEY"
-    };
-
-    const LOCAL_PROMOS = {
-      "HOLY10": 10
     };
 
     const PACKAGES = [
@@ -674,23 +644,28 @@
       { id: "gold_10000", title: "10 000 голды", sub: "Популярный выбор", rub: 59, stars: 30, type: "gold", badge: "ТОП", tier: 2 },
       { id: "gold_20000", title: "20 000 голды", sub: "Запас на редкие скины", rub: 99, stars: 50, type: "gold", badge: "", tier: 3 },
       { id: "gold_100000", title: "100 000 голды", sub: "Максимальная выгода", rub: 259, stars: 150, type: "gold", badge: "ВЫГОДНО", featured: true, tier: 4 },
-      { id: "donate_bot_promo", title: "Донат Бот С Созданием Промокодов", sub: "Готовый Telegram-бот на HTML с базой Supabase", rub: 500, stars: 300, type: "bot", badge: "ПОД КЛЮЧ", featured: true }
+      { id: "donate_bot_promo", title: "Донат Бот С Созданием Промокодов", sub: "Готовый Telegram-бот с админ-панелью и выдачей по ID", rub: 500, stars: 300, type: "bot", badge: "ПОД КЛЮЧ", featured: true }
     ];
 
+    const STORE_KEY = "holyproject_state_v2";
+    let state = loadState();
     let currencyMode = "all";
     let selectedPkg = null;
     let modalPay = "rub";
-    let activePromo = null;
+    let activeOrderPromo = null;
+    let adminPromoType = "gold";
     let supabaseClient = null;
 
     if (window.Telegram && window.Telegram.WebApp) {
       window.Telegram.WebApp.ready();
       window.Telegram.WebApp.expand();
-      if (window.Telegram.WebApp.setHeaderColor) {
-        window.Telegram.WebApp.setHeaderColor("#0B0D11");
-      }
-      if (window.Telegram.WebApp.setBackgroundColor) {
-        window.Telegram.WebApp.setBackgroundColor("#0B0D11");
+      if (window.Telegram.WebApp.setHeaderColor) window.Telegram.WebApp.setHeaderColor("#0B0D11");
+      if (window.Telegram.WebApp.setBackgroundColor) window.Telegram.WebApp.setBackgroundColor("#0B0D11");
+      const tgId = window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.user && window.Telegram.WebApp.initDataUnsafe.user.id;
+      if (tgId) {
+        state.playerId = String(tgId);
+        if (typeof state.players[state.playerId] !== "number") state.players[state.playerId] = 0;
+        saveState();
       }
     }
 
@@ -704,35 +679,260 @@
       supabaseClient = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey);
     }
 
+    function loadState() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+        if (raw && raw.playerId) return raw;
+      } catch (e) {}
+      const id = String(Math.floor(10000000 + Math.random() * 89999999));
+      const initial = { playerId: id, players: { [id]: 0 }, promos: [], redeemed: {} };
+      localStorage.setItem(STORE_KEY, JSON.stringify(initial));
+      return initial;
+    }
+
+    function saveState() {
+      localStorage.setItem(STORE_KEY, JSON.stringify(state));
+      updatePlayerStrip();
+      renderAdminPanel();
+    }
+
+    function esc(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function fmtGold(n) {
+      return Number(n || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    }
+
     function showToast(msg) {
       const el = document.getElementById("toast");
       el.textContent = msg;
       el.style.display = "block";
       clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(() => { el.style.display = "none"; }, 2600);
+      window.__toastTimer = setTimeout(() => { el.style.display = "none"; }, 2500);
+    }
+
+    function updatePlayerStrip() {
+      document.getElementById("top-player-id").textContent = state.playerId;
+      document.getElementById("top-balance").textContent = fmtGold(state.players[state.playerId] || 0) + " G";
+    }
+
+    function switchView(name) {
+      document.getElementById("view-store").classList.toggle("active", name === "store");
+      document.getElementById("view-promo").classList.toggle("active", name === "promo");
+      document.getElementById("nav-store").classList.toggle("active", name === "store");
+      document.getElementById("nav-promo").classList.toggle("active", name === "promo");
+    }
+
+    function logTerminal(text, type) {
+      const box = document.getElementById("terminal-log");
+      const line = document.createElement("div");
+      line.className = type === "err" ? "log-err" : type === "ok" ? "log-ok" : "log-info";
+      line.textContent = text;
+      box.appendChild(line);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function activateMainPromo() {
+      const inputEl = document.getElementById("main-promo-input");
+      const fb = document.getElementById("main-promo-feedback");
+      const code = inputEl.value.trim();
+      inputEl.value = "";
+      if (!code) {
+        fb.textContent = "Введите промокод";
+        fb.className = "status-note err";
+        return;
+      }
+
+      if (code.toLowerCase() === CONFIG.adminPromoCode.toLowerCase()) {
+        document.getElementById("admin-console").style.display = "block";
+        document.getElementById("adm-target-id").value = state.playerId;
+        fb.textContent = "Доступ открыт: Админ-консоль HolyProject";
+        fb.className = "status-note ok";
+        logTerminal("Админ-консоль активирована. Введите /help для списка команд.", "ok");
+        renderAdminPanel();
+        return;
+      }
+
+      const promo = state.promos.find(p => p.code.toLowerCase() === code.toLowerCase());
+      if (!promo) {
+        fb.textContent = "Промокод не найден или истёк";
+        fb.className = "status-note err";
+        return;
+      }
+
+      const key = state.playerId + ":" + promo.code.toUpperCase();
+      if (state.redeemed[key]) {
+        fb.textContent = "Вы уже активировали этот промокод";
+        fb.className = "status-note err";
+        return;
+      }
+      if (promo.currentUses >= promo.maxUses) {
+        fb.textContent = "Лимит активаций промокода исчерпан";
+        fb.className = "status-note err";
+        return;
+      }
+
+      promo.currentUses += 1;
+      state.redeemed[key] = true;
+      if (promo.type === "gold") {
+        state.players[state.playerId] = Math.max(0, (state.players[state.playerId] || 0) + promo.value);
+        fb.textContent = "Начислено +" + fmtGold(promo.value) + " G на баланс (ID " + state.playerId + ")";
+      } else {
+        fb.textContent = "Промокод " + promo.code + " на скидку -" + promo.value + "% активен для магазина";
+      }
+      fb.className = "status-note ok";
+      saveState();
+    }
+
+    function closeAdmin() {
+      document.getElementById("admin-console").style.display = "none";
+    }
+
+    function setGoldPreset(v) {
+      document.getElementById("adm-gold-amount").value = String(v);
+    }
+
+    function adminGiveGold(customId, customAmt) {
+      const targetId = String(customId !== undefined ? customId : document.getElementById("adm-target-id").value).trim();
+      const amount = parseInt(customAmt !== undefined ? customAmt : document.getElementById("adm-gold-amount").value, 10);
+      if (!targetId || isNaN(amount) || amount === 0) {
+        logTerminal("Ошибка: укажите корректный ID игрока и сумму голды", "err");
+        return;
+      }
+      const next = Math.max(0, (state.players[targetId] || 0) + amount);
+      state.players[targetId] = next;
+      saveState();
+      if (supabaseClient) {
+        supabaseClient.from("players").upsert({ player_id: targetId, gold_balance: next }, { onConflict: "player_id" }).catch(() => {});
+      }
+      logTerminal("Выдано " + (amount > 0 ? "+" : "") + fmtGold(amount) + " G игроку ID " + targetId + ". Баланс: " + fmtGold(next) + " G", "ok");
+      showToast("Баланс ID " + targetId + " обновлён");
+    }
+
+    function setAdminPromoType(type) {
+      adminPromoType = type;
+      document.getElementById("adm-type-gold").classList.toggle("active", type === "gold");
+      document.getElementById("adm-type-discount").classList.toggle("active", type === "discount");
+      document.getElementById("adm-val-label").textContent = type === "gold" ? "Голда (G)" : "Скидка (%)";
+      document.getElementById("adm-promo-val").value = type === "gold" ? "5000" : "15";
+    }
+
+    function adminCreatePromo(cCode, cType, cVal, cLimit) {
+      const code = String(cCode !== undefined ? cCode : document.getElementById("adm-promo-code").value).trim();
+      const type = cType || adminPromoType;
+      const val = parseInt(cVal !== undefined ? cVal : document.getElementById("adm-promo-val").value, 10);
+      const limit = Math.max(1, parseInt(cLimit !== undefined ? cLimit : document.getElementById("adm-promo-limit").value, 10) || 100);
+
+      if (code.length < 2 || code.toLowerCase() === CONFIG.adminPromoCode.toLowerCase()) {
+        logTerminal("Ошибка: некорректное название промокода", "err");
+        return;
+      }
+      if (isNaN(val) || val <= 0 || (type === "discount" && val > 90)) {
+        logTerminal("Ошибка: неверное значение награды", "err");
+        return;
+      }
+
+      state.promos = state.promos.filter(p => p.code.toLowerCase() !== code.toLowerCase());
+      state.promos.push({ code, type, value: val, maxUses: limit, currentUses: 0 });
+      if (cCode === undefined) document.getElementById("adm-promo-code").value = "";
+      saveState();
+
+      const desc = type === "gold" ? ("+" + fmtGold(val) + " G") : ("-" + val + "%");
+      logTerminal("Создан промокод " + code + " (" + desc + ", лимит: " + limit + ")", "ok");
+      showToast("Промокод " + code + " создан");
+    }
+
+    function adminDeletePromo(code) {
+      state.promos = state.promos.filter(p => p.code.toLowerCase() !== code.toLowerCase());
+      saveState();
+      logTerminal("Промокод " + code + " удалён", "info");
+    }
+
+    function renderAdminPanel() {
+      const idsWrap = document.getElementById("known-ids-wrap");
+      idsWrap.innerHTML = "";
+      Object.entries(state.players).forEach(([pid, bal]) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "chip";
+        b.style.color = "var(--cyan)";
+        b.textContent = "ID " + pid + " (" + fmtGold(bal) + " G)";
+        b.onclick = () => { document.getElementById("adm-target-id").value = pid; };
+        idsWrap.appendChild(b);
+      });
+
+      const list = document.getElementById("admin-promo-list");
+      list.innerHTML = "";
+      state.promos.forEach(p => {
+        const row = document.createElement("div");
+        row.className = "promo-item";
+        const info = document.createElement("div");
+        const title = document.createElement("div");
+        title.className = "promo-code-mono";
+        title.textContent = p.code;
+        const sub = document.createElement("div");
+        sub.className = "card-sub";
+        sub.textContent = (p.type === "gold" ? "+" + fmtGold(p.value) + " G" : "Скидка -" + p.value + "%") + " | " + p.currentUses + "/" + p.maxUses;
+        info.appendChild(title);
+        info.appendChild(sub);
+
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "del-btn";
+        del.textContent = "Удалить";
+        del.onclick = () => adminDeletePromo(p.code);
+
+        row.appendChild(info);
+        row.appendChild(del);
+        list.appendChild(row);
+      });
+    }
+
+    function runTerminal() {
+      const inp = document.getElementById("terminal-input");
+      const raw = inp.value.trim();
+      inp.value = "";
+      if (!raw) return;
+      logTerminal("> " + raw, "info");
+      const parts = raw.split(/\s+/);
+      const cmd = parts[0].toLowerCase();
+
+      if (cmd === "/help" || cmd === "help") {
+        logTerminal("/givegold <ID> <голда> — выдать голду на баланс", "info");
+        logTerminal("/createpromo <КОД> <голда> [лимит] — промокод на голду", "info");
+        logTerminal("/creatediscount <КОД> <процент> [лимит] — промокод на скидку", "info");
+        logTerminal("/balance <ID> — баланс игрока", "info");
+        logTerminal("/listpromos — список промокодов", "info");
+        logTerminal("/delpromo <КОД> — удалить промокод", "info");
+      } else if (cmd === "/givegold" && parts.length >= 3) {
+        adminGiveGold(parts[1], parts[2]);
+      } else if (cmd === "/createpromo" && parts.length >= 3) {
+        adminCreatePromo(parts[1], "gold", parts[2], parts[3] || "100");
+      } else if (cmd === "/creatediscount" && parts.length >= 3) {
+        adminCreatePromo(parts[1], "discount", parts[2], parts[3] || "100");
+      } else if (cmd === "/delpromo" && parts.length >= 2) {
+        adminDeletePromo(parts[1]);
+      } else if (cmd === "/balance") {
+        const pid = parts[1] || state.playerId;
+        logTerminal("Баланс ID " + pid + ": " + fmtGold(state.players[pid] || 0) + " G", "ok");
+      } else if (cmd === "/listpromos") {
+        if (!state.promos.length) logTerminal("Активных промокодов нет", "info");
+        else state.promos.forEach(p => logTerminal(p.code + " | " + (p.type === "gold" ? "+" + fmtGold(p.value) + " G" : "-" + p.value + "%") + " | " + p.currentUses + "/" + p.maxUses, "info"));
+      } else {
+        logTerminal("Неизвестная команда. Введите /help", "err");
+      }
     }
 
     function goldSvg(tier) {
-      const topBar = tier >= 2
-        ? '<path d="M7.5 12.5L9.5 7.5H14.5L16.5 12.5Z" stroke="#FFD87A" stroke-width="1.8" stroke-linejoin="round"/>'
-        : "";
-      const rays = tier >= 3
-        ? '<path d="M12 3V5.5" stroke="#FFD87A" stroke-width="1.8" stroke-linecap="round"/>'
-        : "";
-      const sideRays = tier >= 4
-        ? '<path d="M5.5 6L7.3 7.5M18.5 6L16.7 7.5" stroke="#FFD87A" stroke-width="1.8" stroke-linecap="round"/>'
-        : "";
-      return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none">' +
-        '<path d="M4 18.5L6.8 12.5H17.2L20 18.5H4Z" fill="rgba(245,192,75,0.18)" stroke="#F5C04B" stroke-width="1.8" stroke-linejoin="round"/>' +
-        topBar + rays + sideRays +
-        "</svg>";
+      const topBar = tier >= 2 ? '<path d="M7.5 12.5L9.5 7.5H14.5L16.5 12.5Z" stroke="#FFD87A" stroke-width="1.8" stroke-linejoin="round"/>' : "";
+      const rays = tier >= 3 ? '<path d="M12 3V5.5" stroke="#FFD87A" stroke-width="1.8" stroke-linecap="round"/>' : "";
+      const sideRays = tier >= 4 ? '<path d="M5.5 6L7.3 7.5M18.5 6L16.7 7.5" stroke="#FFD87A" stroke-width="1.8" stroke-linecap="round"/>' : "";
+      return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M4 18.5L6.8 12.5H17.2L20 18.5H4Z" fill="rgba(245,192,75,0.18)" stroke="#F5C04B" stroke-width="1.8" stroke-linejoin="round"/>' + topBar + rays + sideRays + "</svg>";
     }
 
     function botSvg() {
-      return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none">' +
-        '<rect x="4" y="7" width="16" height="12" rx="3" stroke="#38BDF8" stroke-width="1.8"/>' +
-        '<path d="M12 3V7M9 13H9.01M15 13H15.01M9.5 16H14.5" stroke="#38BDF8" stroke-width="2" stroke-linecap="round"/>' +
-        "</svg>";
+      return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><rect x="4" y="7" width="16" height="12" rx="3" stroke="#38BDF8" stroke-width="1.8"/><path d="M12 3V7M9 13H9.01M15 13H15.01M9.5 16H14.5" stroke="#38BDF8" stroke-width="2" stroke-linecap="round"/></svg>';
     }
 
     function checkSvg() {
@@ -740,60 +940,26 @@
     }
 
     function formatPriceHtml(pkg) {
-      if (currencyMode === "rub") {
-        return '<div class="price-rub">' + pkg.rub + " руб</div>";
-      }
-      if (currencyMode === "stars") {
-        return '<div class="price-stars" style="font-size:16px;font-weight:800;">' + pkg.stars + " звезд</div>";
-      }
+      if (currencyMode === "rub") return '<div class="price-rub">' + pkg.rub + " руб</div>";
+      if (currencyMode === "stars") return '<div class="price-stars" style="font-size:16px;font-weight:800;">' + pkg.stars + " звезд</div>";
       return '<div class="price-rub">' + pkg.rub + ' руб</div><div class="price-stars">' + pkg.stars + " звезд</div>";
     }
 
     function renderCatalog() {
       const goldList = document.getElementById("gold-list");
       goldList.innerHTML = "";
-
       PACKAGES.filter(p => p.type === "gold").forEach(pkg => {
         const card = document.createElement("div");
         card.className = "card" + (pkg.featured ? " featured" : "");
         card.onclick = () => openOrder(pkg.id);
         card.innerHTML =
-          '<div class="card-left">' +
-            '<div class="icon-box">' + goldSvg(pkg.tier) + "</div>" +
-            "<div>" +
-              '<div class="card-title-row">' +
-                '<span class="card-title">' + pkg.title + "</span>" +
-                (pkg.badge ? '<span class="pill">' + pkg.badge + "</span>" : "") +
-              "</div>" +
-              '<div class="card-sub">' + pkg.sub + "</div>" +
-            "</div>" +
-          "</div>" +
-          '<div class="price-col">' + formatPriceHtml(pkg) + "</div>";
+          '<div class="card-left"><div class="icon-box">' + goldSvg(pkg.tier) + '</div><div><div class="card-title-row"><span class="card-title">' + esc(pkg.title) + '</span>' + (pkg.badge ? '<span class="pill">' + esc(pkg.badge) + "</span>" : "") + '</div><div class="card-sub">' + esc(pkg.sub) + '</div></div></div><div class="price-col">' + formatPriceHtml(pkg) + "</div>";
         goldList.appendChild(card);
       });
 
       const botPkg = PACKAGES.find(p => p.type === "bot");
-      const botContainer = document.getElementById("bot-container");
-      botContainer.innerHTML =
-        '<div class="card bot-card" onclick="openOrder(\'' + botPkg.id + '\')">' +
-          '<div class="bot-top">' +
-            '<div class="card-left" style="align-items:flex-start;">' +
-              '<div class="bot-icon-box">' + botSvg() + "</div>" +
-              "<div>" +
-                '<span class="pill" style="background:var(--cyan);color:#041521;">' + botPkg.badge + "</span>" +
-                '<div class="card-title" style="margin-top:6px;">' + botPkg.title + "</div>" +
-                '<div class="card-sub">' + botPkg.sub + "</div>" +
-              "</div>" +
-            "</div>" +
-            '<div class="price-col">' + formatPriceHtml(botPkg) + "</div>" +
-          "</div>" +
-          '<ul class="bot-features">' +
-            "<li>" + checkSvg() + " HTML витрина для Telegram Mini App</li>" +
-            "<li>" + checkSvg() + " Создание и проверка промокодов в Supabase</li>" +
-            "<li>" + checkSvg() + " Оплата в рублях и Telegram Звёздах через @" + CONFIG.sellerHandle + "</li>" +
-          "</ul>" +
-          '<button class="cta-full" type="button">Заказать донат-бота</button>' +
-        "</div>";
+      document.getElementById("bot-container").innerHTML =
+        '<div class="card bot-card" onclick="openOrder(\'' + botPkg.id + '\')"><div class="bot-top"><div class="card-left" style="align-items:flex-start;"><div class="bot-icon-box">' + botSvg() + '</div><div><span class="pill" style="background:var(--cyan);color:#041521;">' + esc(botPkg.badge) + '</span><div class="card-title" style="margin-top:6px;">' + esc(botPkg.title) + '</div><div class="card-sub">' + esc(botPkg.sub) + '</div></div></div><div class="price-col">' + formatPriceHtml(botPkg) + '</div></div><ul class="bot-features"><li>' + checkSvg() + ' Готовая витрина для Telegram Mini App</li><li>' + checkSvg() + ' Админ-консоль с созданием любых промокодов</li><li>' + checkSvg() + ' Система ID и выдача голды через @' + esc(CONFIG.sellerHandle) + '</li></ul><button class="cta-full" type="button">Заказать донат-бота</button></div>';
     }
 
     function setCurrencyMode(mode, btn) {
@@ -805,159 +971,89 @@
 
     function openOrder(pkgId) {
       selectedPkg = PACKAGES.find(p => p.id === pkgId);
-      activePromo = null;
+      activeOrderPromo = null;
       modalPay = currencyMode === "stars" ? "stars" : "rub";
       document.getElementById("m-title").textContent = selectedPkg.title;
+      document.getElementById("game-id").value = state.playerId;
       document.getElementById("promo-input").value = "";
       document.getElementById("promo-status").textContent = "";
-      document.getElementById("promo-status").className = "status-note";
       updateModalButtons();
       updateModalTotal();
       document.getElementById("order-modal").classList.add("open");
     }
 
-    function closeModal() {
-      document.getElementById("order-modal").classList.remove("open");
-    }
-
-    function setModalPay(mode) {
-      modalPay = mode;
-      updateModalButtons();
-      updateModalTotal();
-    }
-
+    function closeModal() { document.getElementById("order-modal").classList.remove("open"); }
+    function setModalPay(mode) { modalPay = mode; updateModalButtons(); updateModalTotal(); }
     function updateModalButtons() {
       document.getElementById("pay-rub-btn").classList.toggle("active", modalPay === "rub");
       document.getElementById("pay-stars-btn").classList.toggle("active", modalPay === "stars");
     }
-
     function getFinalAmount(base) {
-      if (!activePromo) return base;
-      return Math.max(1, Math.floor((base * (100 - activePromo.discount)) / 100));
+      if (!activeOrderPromo) return base;
+      return Math.max(1, Math.floor((base * (100 - activeOrderPromo.value)) / 100));
     }
-
     function updateModalTotal() {
       if (!selectedPkg) return;
-      const totalEl = document.getElementById("m-total");
-      if (modalPay === "rub") {
-        totalEl.textContent = getFinalAmount(selectedPkg.rub) + " руб";
-        totalEl.style.color = "var(--gold-bright)";
-      } else {
-        totalEl.textContent = getFinalAmount(selectedPkg.stars) + " звезд";
-        totalEl.style.color = "var(--cyan)";
-      }
+      const el = document.getElementById("m-total");
+      if (modalPay === "rub") { el.textContent = getFinalAmount(selectedPkg.rub) + " руб"; el.style.color = "var(--gold-bright)"; }
+      else { el.textContent = getFinalAmount(selectedPkg.stars) + " звезд"; el.style.color = "var(--cyan)"; }
     }
 
-    async function applyPromo() {
-      const code = document.getElementById("promo-input").value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+    function applyOrderPromo() {
+      const code = document.getElementById("promo-input").value.trim();
       const status = document.getElementById("promo-status");
-      if (!code) {
-        activePromo = null;
-        status.textContent = "";
-        updateModalTotal();
-        return;
-      }
-
-      if (supabaseClient) {
-        try {
-          const { data, error } = await supabaseClient
-            .from("promo_codes")
-            .select("code, discount_percent, max_uses, current_uses, is_active")
-            .eq("code", code)
-            .eq("is_active", true)
-            .maybeSingle();
-
-          if (!error && data && (data.max_uses === null || data.current_uses < data.max_uses)) {
-            activePromo = { code: data.code, discount: data.discount_percent };
-            status.textContent = "Промокод " + data.code + " применен: скидка " + data.discount_percent + "%";
-            status.className = "status-note ok";
-            updateModalTotal();
-            return;
-          }
-        } catch (e) {
-          // Fallback to local promo map
-        }
-      }
-
-      if (LOCAL_PROMOS[code]) {
-        activePromo = { code: code, discount: LOCAL_PROMOS[code] };
-        status.textContent = "Промокод " + code + " применен: скидка " + LOCAL_PROMOS[code] + "%";
+      const found = state.promos.find(p => p.code.toLowerCase() === code.toLowerCase() && p.type === "discount" && p.currentUses < p.maxUses);
+      if (found) {
+        activeOrderPromo = found;
+        status.textContent = "Скидка -" + found.value + "% применена";
         status.className = "status-note ok";
       } else {
-        activePromo = null;
-        status.textContent = "Промокод не найден или неактивен";
+        activeOrderPromo = null;
+        status.textContent = "Промокод на скидку не найден";
         status.className = "status-note err";
       }
       updateModalTotal();
     }
 
-    async function submitOrder() {
+    function submitOrder() {
       if (!selectedPkg) return;
-      const gameId = document.getElementById("game-id").value.trim();
+      const gameId = document.getElementById("game-id").value.trim() || state.playerId;
       const amountRub = getFinalAmount(selectedPkg.rub);
       const amountStars = getFinalAmount(selectedPkg.stars);
-      const tgUser = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.user
-        ? (window.Telegram.WebApp.initDataUnsafe.user.username || String(window.Telegram.WebApp.initDataUnsafe.user.id))
-        : "guest";
-
-      if (supabaseClient) {
-        try {
-          await supabaseClient.from("orders").insert({
-            telegram_username: tgUser,
-            game_id: gameId || null,
-            item_title: selectedPkg.title,
-            payment_method: modalPay,
-            amount_rub: amountRub,
-            amount_stars: amountStars,
-            promo_code: activePromo ? activePromo.code : null,
-            status: "pending"
-          });
-        } catch (e) {
-          // Proceed to seller chat even if Supabase logging is unavailable
-        }
-      }
-
       const sumText = modalPay === "rub" ? (amountRub + " руб") : (amountStars + " звезд");
       const msg = [
         "Заявка — " + CONFIG.serverName,
         "Товар: " + selectedPkg.title,
         "Оплата: " + sumText,
-        gameId ? ("ID / Ник: " + gameId) : null,
-        activePromo ? ("Промокод: " + activePromo.code + " (-" + activePromo.discount + "%)") : null
+        "Игровой ID: " + gameId,
+        activeOrderPromo ? ("Промокод: " + activeOrderPromo.code + " (-" + activeOrderPromo.value + "%)") : null
       ].filter(Boolean).join("\n");
 
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(msg).catch(() => {});
-      }
-
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(msg).catch(() => {});
       const url = "https://t.me/" + CONFIG.sellerHandle + "?text=" + encodeURIComponent(msg);
-      showToast("Переход к @" + CONFIG.sellerHandle);
-      if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.openTelegramLink) {
-        window.Telegram.WebApp.openTelegramLink(url);
-      } else {
-        window.open(url, "_blank");
-      }
+      if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.openTelegramLink) window.Telegram.WebApp.openTelegramLink(url);
+      else window.open(url, "_blank");
       closeModal();
+    }
+
+    function copyMyId() {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(state.playerId);
+      showToast("ID скопирован: " + state.playerId);
     }
 
     function copySeller() {
       const handle = "@" + CONFIG.sellerHandle;
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(handle).then(() => showToast("Контакт скопирован: " + handle));
-      } else {
-        showToast(handle);
-      }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(handle);
+      showToast("Контакт скопирован: " + handle);
     }
 
     function openSellerDirect() {
       const url = "https://t.me/" + CONFIG.sellerHandle;
-      if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.openTelegramLink) {
-        window.Telegram.WebApp.openTelegramLink(url);
-      } else {
-        window.open(url, "_blank");
-      }
+      if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.openTelegramLink) window.Telegram.WebApp.openTelegramLink(url);
+      else window.open(url, "_blank");
     }
 
+    updatePlayerStrip();
     renderCatalog();
   </script>
 </body>

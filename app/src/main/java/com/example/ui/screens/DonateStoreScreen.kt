@@ -73,12 +73,12 @@ import com.example.ui.theme.TacticalCyanContainer
 @Composable
 fun DonateStoreScreen(
     config: BotConfig,
-    supabaseStatus: com.example.data.SupabaseStatus,
     currencyFilter: CurrencyFilter,
     onFilterChange: (CurrencyFilter) -> Unit,
     onPackageClick: (DonatePackage) -> Unit,
     onOpenSellerTelegram: () -> Unit,
     onCopySellerHandle: () -> Unit,
+    onCopyPlayerId: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     BoxWithConstraints(
@@ -101,10 +101,17 @@ fun DonateStoreScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            item(key = "player_status_strip") {
+                StorePlayerStrip(
+                    playerId = config.currentPlayerId,
+                    balance = config.currentBalance,
+                    onCopyId = { onCopyPlayerId(config.currentPlayerId) }
+                )
+            }
+
             item(key = "hero_banner") {
                 HeroServerCard(
                     config = config,
-                    supabaseStatus = supabaseStatus,
                     onOpenTelegram = onOpenSellerTelegram,
                     onCopyHandle = onCopySellerHandle
                 )
@@ -168,7 +175,7 @@ fun DonateStoreScreen(
                 Spacer(modifier = Modifier.height(4.dp))
                 SectionHeaderRow(
                     title = stringResource(R.string.section_special_offer),
-                    meta = "HTML + Supabase"
+                    meta = "Под ключ"
                 )
             }
 
@@ -186,26 +193,69 @@ fun DonateStoreScreen(
 }
 
 @Composable
+private fun StorePlayerStrip(
+    playerId: String,
+    balance: Long,
+    onCopyId: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = ObsidianCard,
+        border = BorderStroke(1.dp, ObsidianOutline),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onCopyId)
+            .testTag("store_player_id_strip")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 11.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "ID: $playerId",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontFamily = com.example.ui.theme.MonoFontFamily,
+                    color = TacticalCyan
+                )
+                Icon(
+                    imageVector = Icons.Filled.ContentCopy,
+                    contentDescription = stringResource(R.string.cd_copy_icon),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MoltenGoldContainer,
+                border = BorderStroke(1.dp, MoltenGold.copy(alpha = 0.4f))
+            ) {
+                Text(
+                    text = "${com.example.data.formatGoldNumber(balance)} G",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MoltenGoldBright,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun HeroServerCard(
     config: BotConfig,
-    supabaseStatus: com.example.data.SupabaseStatus,
     onOpenTelegram: () -> Unit,
     onCopyHandle: () -> Unit
 ) {
-    val dbBadgeText = when (supabaseStatus) {
-        is com.example.data.SupabaseStatus.Connected -> "SUPABASE ONLINE"
-        is com.example.data.SupabaseStatus.Checking -> "SUPABASE..."
-        is com.example.data.SupabaseStatus.NeedsSchema -> "SUPABASE SQL"
-        is com.example.data.SupabaseStatus.Error -> "SUPABASE ОФЛАЙН"
-        is com.example.data.SupabaseStatus.NotConfigured -> "STANDOFF 2"
-    }
-    val dbBadgeColor = when (supabaseStatus) {
-        is com.example.data.SupabaseStatus.Connected -> com.example.ui.theme.SuccessEmerald
-        is com.example.data.SupabaseStatus.NeedsSchema -> MoltenGoldBright
-        is com.example.data.SupabaseStatus.Error -> com.example.ui.theme.CrimsonAlert
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
-
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = ObsidianCard,
@@ -281,13 +331,13 @@ private fun HeroServerCard(
 
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = ObsidianVoid.copy(alpha = 0.84f),
-                        border = BorderStroke(1.dp, dbBadgeColor.copy(alpha = 0.5f))
+                        color = ObsidianVoid.copy(alpha = 0.78f),
+                        border = BorderStroke(1.dp, ObsidianOutline)
                     ) {
                         Text(
-                            text = dbBadgeText,
+                            text = "STANDOFF 2",
                             style = MaterialTheme.typography.labelSmall,
-                            color = dbBadgeColor,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }

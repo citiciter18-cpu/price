@@ -14,19 +14,6 @@ import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-sealed class SupabaseStatus {
-    data object NotConfigured : SupabaseStatus()
-    data object Checking : SupabaseStatus()
-    data class Connected(val host: String, val syncedPromoCount: Int) : SupabaseStatus()
-    data class NeedsSchema(val host: String, val detail: String) : SupabaseStatus()
-    data class Error(val message: String) : SupabaseStatus()
-}
-
-data class SupabaseSyncResult(
-    val status: SupabaseStatus,
-    val remotePromos: List<PromoCodeItem> = emptyList()
-)
-
 class SupabaseRepository {
 
     private val client: OkHttpClient = OkHttpClient.Builder()
@@ -37,13 +24,13 @@ class SupabaseRepository {
 
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
-    val rawUrl: String
+    private val rawUrl: String
         get() = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
 
-    val rawAnonKey: String
+    private val rawAnonKey: String
         get() = BuildConfig.SUPABASE_ANON_KEY.trim()
 
-    fun validatedBaseUrl(): HttpUrl? {
+    private fun validatedBaseUrl(): HttpUrl? {
         val candidate = rawUrl
         if (candidate.isBlank() || candidate.contains("YOUR_PROJECT", ignoreCase = true)) {
             return null
@@ -70,10 +57,6 @@ class SupabaseRepository {
             !rawAnonKey.contains("YOUR_SUPABASE", ignoreCase = true)
     }
 
-    fun maskedHost(): String {
-        return validatedBaseUrl()?.host ?: "Не задано в Secrets"
-    }
-
     private fun Request.Builder.withSupabaseHeaders(prefer: String? = null): Request.Builder {
         header("apikey", rawAnonKey)
         header("Authorization", "Bearer $rawAnonKey")
@@ -84,80 +67,15 @@ class SupabaseRepository {
         return this
     }
 
-    suspend fun testAndFetchPromos(): SupabaseSyncResult = withContext(Dispatchers.IO) {
-        val baseUrl = validatedBaseUrl()
-        if (baseUrl == null || !isConfigured()) {
-            return@withContext SupabaseSyncResult(SupabaseStatus.NotConfigured)
-        }
-
-        val requestUrl = baseUrl.newBuilder()
-            .addPathSegments("rest/v1/promo_codes")
-            .addQueryParameter("select", "code,discount_percent,max_uses,current_uses,is_active")
-            .addQueryParameter("is_active", "eq.true")
-            .addQueryParameter("order", "created_at.desc")
-            .build()
-
-        val request = Request.Builder()
-            .url(requestUrl)
-            .get()
-            .withSupabaseHeaders()
-            .build()
-
-        try {
-            client.newCall(request).execute().use { response ->
-                val bodyStr = response.body?.string().orEmpty()
-                when {
-                    response.isSuccessful -> {
-                        val promos = parsePromoList(bodyStr)
-                        SupabaseSyncResult(
-                            status = SupabaseStatus.Connected(
-                                host = baseUrl.host,
-                                syncedPromoCount = promos.size
-                            ),
-                            remotePromos = promos
-                        )
-                    }
-                    response.code == 404 || bodyStr.contains("PGRST205") || bodyStr.contains("does not exist") -> {
-                        SupabaseSyncResult(
-                            status = SupabaseStatus.NeedsSchema(
-                                host = baseUrl.host,
-                                detail = "Выполните скрипт supabase.sql в SQL Editor проекта Supabase"
-                            )
-                        )
-                    }
-                    response.code == 401 || response.code == 403 -> {
-                        SupabaseSyncResult(
-                            status = SupabaseStatus.Error(
-                                "Ключ SUPABASE_ANON_KEY отклонён сервером (код ${response.code})"
-                            )
-                        )
-                    }
-                    else -> {
-                        SupabaseSyncResult(
-                            status = SupabaseStatus.Error("Ошибка ответа Supabase: код ${response.code}")
-                        )
-                    }
-                }
-            }
-        } catch (_: IOException) {
-            SupabaseSyncResult(
-                status = SupabaseStatus.Error("Нет соединения с Supabase — проверьте сеть или SUPABASE_URL")
-            )
-        }
-    }
-
-    suspend fun validatePromoCode(rawCode: String): PromoCodeItem? = withContext(Dispatchers.IO) {
+    suspend fun fetchPlayerBalance(playerId: String): Long? = withContext(Dispatchers.IO) {
         val baseUrl = validatedBaseUrl() ?: return@withContext null
         if (!isConfigured()) return@withContext null
 
-        val sanitizedCode = rawCode.trim().uppercase().replace(Regex("[^A-Z0-9_-]"), "")
-        if (sanitizedCode.length < 2) return@withContext null
-
+        val cleanId = playerId.trim()
         val requestUrl = baseUrl.newBuilder()
-            .addPathSegments("rest/v1/promo_codes")
-            .addQueryParameter("select", "code,discount_percent,max_uses,current_uses,is_active")
-            .addQueryParameter("code", "eq.$sanitizedCode")
-            .addQueryParameter("is_active", "eq.true")
+            .addPathSegments("rest/v1/players")
+            .addQueryParameter("select", "player_id,gold_balance")
+            .addQueryParameter("player_id", "eq.$cleanId")
             .addQueryParameter("limit", "1")
             .build()
 
@@ -170,10 +88,167 @@ class SupabaseRepository {
         runCatching {
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@use null
-                val body = response.body?.string().orEmpty()
-                parsePromoList(body).firstOrNull()
+                val array = JSONArray(response.body?.string().orEmpty())
+                if (array.length() > 0) {
+                    array.getJSONObject(0).optLong("gold_balance", 0L)
+                } else {
+                    null
+                }
             }
         }.getOrNull()
+    }
+
+    suspend fun registerPlayerIfMissing(playerId: String): Boolean = withContext(Dispatchers.IO) {
+        val baseUrl = validatedBaseUrl() ?: return@withContext false
+        if (!isConfigured()) return@withContext false
+
+        val payload = JSONObject().apply {
+            put("player_id", playerId.trim())
+            put("gold_balance", 0)
+        }
+
+        val requestUrl = baseUrl.newBuilder()
+            .addPathSegments("rest/v1/players")
+            .addQueryParameter("on_conflict", "player_id")
+            .build()
+
+        val request = Request.Builder()
+            .url(requestUrl)
+            .post(payload.toString().toRequestBody(jsonMediaType))
+            .withSupabaseHeaders(prefer = "resolution=ignore-duplicates,return=minimal")
+            .build()
+
+        runCatching {
+            client.newCall(request).execute().use { it.isSuccessful }
+        }.getOrDefault(false)
+    }
+
+    suspend fun giveGoldById(targetPlayerId: String, amount: Long): Long? = withContext(Dispatchers.IO) {
+        val baseUrl = validatedBaseUrl() ?: return@withContext null
+        if (!isConfigured()) return@withContext null
+
+        val cleanId = targetPlayerId.trim()
+        val rpcUrl = baseUrl.newBuilder()
+            .addPathSegments("rest/v1/rpc/give_gold_by_id")
+            .build()
+
+        val rpcPayload = JSONObject().apply {
+            put("p_player_id", cleanId)
+            put("p_amount", amount)
+        }
+
+        val rpcRequest = Request.Builder()
+            .url(rpcUrl)
+            .post(rpcPayload.toString().toRequestBody(jsonMediaType))
+            .withSupabaseHeaders()
+            .build()
+
+        val rpcResult = runCatching {
+            client.newCall(rpcRequest).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    resp.body?.string()?.trim()?.toLongOrNull()
+                } else {
+                    null
+                }
+            }
+        }.getOrNull()
+
+        if (rpcResult != null) return@withContext rpcResult
+
+        // Fallback to direct upsert if RPC function hasn't been added yet
+        val current = fetchPlayerBalance(cleanId) ?: 0L
+        val updated = (current + amount).coerceAtLeast(0L)
+        val upsertPayload = JSONObject().apply {
+            put("player_id", cleanId)
+            put("gold_balance", updated)
+        }
+        val upsertUrl = baseUrl.newBuilder()
+            .addPathSegments("rest/v1/players")
+            .addQueryParameter("on_conflict", "player_id")
+            .build()
+        val upsertReq = Request.Builder()
+            .url(upsertUrl)
+            .post(upsertPayload.toString().toRequestBody(jsonMediaType))
+            .withSupabaseHeaders(prefer = "resolution=merge-duplicates,return=minimal")
+            .build()
+
+        runCatching {
+            client.newCall(upsertReq).execute().use { if (it.isSuccessful) updated else null }
+        }.getOrNull()
+    }
+
+    suspend fun fetchRemotePromos(): List<PromoCodeItem> = withContext(Dispatchers.IO) {
+        val baseUrl = validatedBaseUrl() ?: return@withContext emptyList()
+        if (!isConfigured()) return@withContext emptyList()
+
+        val requestUrl = baseUrl.newBuilder()
+            .addPathSegments("rest/v1/promo_codes")
+            .addQueryParameter("select", "*")
+            .addQueryParameter("is_active", "eq.true")
+            .build()
+
+        val request = Request.Builder()
+            .url(requestUrl)
+            .get()
+            .withSupabaseHeaders()
+            .build()
+
+        runCatching {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use emptyList()
+                parsePromoList(response.body?.string().orEmpty())
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    suspend fun upsertPromoCode(promo: PromoCodeItem): Boolean = withContext(Dispatchers.IO) {
+        val baseUrl = validatedBaseUrl() ?: return@withContext false
+        if (!isConfigured()) return@withContext false
+
+        val payload = JSONObject().apply {
+            put("code", promo.code.trim())
+            put("reward_type", promo.rewardType.name.lowercase())
+            put("gold_amount", promo.goldAmount)
+            put("discount_percent", if (promo.rewardType == PromoRewardType.DISCOUNT) promo.discountPercent else 1)
+            put("max_uses", promo.maxUses)
+            put("current_uses", promo.currentUses)
+            put("is_active", true)
+        }
+
+        val requestUrl = baseUrl.newBuilder()
+            .addPathSegments("rest/v1/promo_codes")
+            .addQueryParameter("on_conflict", "code")
+            .build()
+
+        val request = Request.Builder()
+            .url(requestUrl)
+            .post(payload.toString().toRequestBody(jsonMediaType))
+            .withSupabaseHeaders(prefer = "resolution=merge-duplicates,return=minimal")
+            .build()
+
+        runCatching {
+            client.newCall(request).execute().use { it.isSuccessful }
+        }.getOrDefault(false)
+    }
+
+    suspend fun deletePromoCode(code: String): Boolean = withContext(Dispatchers.IO) {
+        val baseUrl = validatedBaseUrl() ?: return@withContext false
+        if (!isConfigured()) return@withContext false
+
+        val requestUrl = baseUrl.newBuilder()
+            .addPathSegments("rest/v1/promo_codes")
+            .addQueryParameter("code", "eq.${code.trim()}")
+            .build()
+
+        val request = Request.Builder()
+            .url(requestUrl)
+            .delete()
+            .withSupabaseHeaders(prefer = "return=minimal")
+            .build()
+
+        runCatching {
+            client.newCall(request).execute().use { it.isSuccessful }
+        }.getOrDefault(false)
     }
 
     suspend fun submitOrder(
@@ -184,10 +259,14 @@ class SupabaseRepository {
     ): Result<Unit> = withContext(Dispatchers.IO) {
         val baseUrl = validatedBaseUrl()
         if (baseUrl == null || !isConfigured()) {
-            return@withContext Result.failure(IllegalStateException("Supabase не настроен в Secrets"))
+            return@withContext Result.failure(IllegalStateException("Supabase не настроен"))
         }
 
-        val discount = appliedPromo?.discountPercent ?: 0
+        val discount = if (appliedPromo?.rewardType == PromoRewardType.DISCOUNT) {
+            appliedPromo.discountPercent
+        } else {
+            0
+        }
         val finalRub = calculateDiscountedPrice(item.priceRub, discount)
         val finalStars = calculateDiscountedPrice(item.priceStars, discount)
 
@@ -214,11 +293,8 @@ class SupabaseRepository {
 
         try {
             client.newCall(request).execute().use { response ->
-                if (response.isSuccessful) {
-                    Result.success(Unit)
-                } else {
-                    Result.failure(IOException("Supabase вернул код ${response.code}"))
-                }
+                if (response.isSuccessful) Result.success(Unit)
+                else Result.failure(IOException("Код ${response.code}"))
             }
         } catch (e: IOException) {
             Result.failure(e)
@@ -232,14 +308,28 @@ class SupabaseRepository {
             buildList {
                 for (i in 0 until array.length()) {
                     val obj = array.optJSONObject(i) ?: continue
-                    val code = obj.optString("code").trim().uppercase()
-                    val discount = obj.optInt("discount_percent", -1)
+                    val code = obj.optString("code").trim()
                     val isActive = obj.optBoolean("is_active", true)
-                    val hasMax = !obj.isNull("max_uses")
-                    val maxUses = if (hasMax) obj.optInt("max_uses", 0) else Int.MAX_VALUE
+                    val goldAmount = obj.optLong("gold_amount", 0L)
+                    val discount = obj.optInt("discount_percent", 0)
+                    val rewardTypeStr = obj.optString("reward_type", "")
+                    val rewardType = when {
+                        rewardTypeStr.equals("gold", ignoreCase = true) || goldAmount > 0 -> PromoRewardType.GOLD
+                        else -> PromoRewardType.DISCOUNT
+                    }
+                    val maxUses = if (!obj.isNull("max_uses")) obj.optInt("max_uses", 100) else 10000
                     val currentUses = obj.optInt("current_uses", 0)
-                    if (isActive && code.length >= 2 && discount in 1..90 && currentUses < maxUses) {
-                        add(PromoCodeItem(code = code, discountPercent = discount))
+                    if (isActive && code.isNotEmpty() && currentUses < maxUses) {
+                        add(
+                            PromoCodeItem(
+                                code = code,
+                                rewardType = rewardType,
+                                goldAmount = goldAmount,
+                                discountPercent = discount,
+                                maxUses = maxUses,
+                                currentUses = currentUses
+                            )
+                        )
                     }
                 }
             }

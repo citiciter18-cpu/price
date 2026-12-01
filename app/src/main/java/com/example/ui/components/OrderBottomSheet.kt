@@ -52,9 +52,9 @@ import com.example.R
 import com.example.data.BotConfig
 import com.example.data.CurrencyFilter
 import com.example.data.DonatePackage
-import com.example.data.HtmlTemplateGenerator
 import com.example.data.PaymentMethod
 import com.example.data.PromoCodeItem
+import com.example.data.buildOrderMessage
 import com.example.data.calculateDiscountedPrice
 import com.example.ui.theme.CrimsonAlert
 import com.example.ui.theme.MoltenGold
@@ -93,7 +93,9 @@ fun OrderBottomSheet(
             if (initialFilter == CurrencyFilter.STARS) PaymentMethod.STARS else PaymentMethod.RUB
         )
     }
-    var gameId by remember(donatePackage.id) { mutableStateOf("") }
+    var gameId by remember(donatePackage.id, config.currentPlayerId) {
+        mutableStateOf(config.currentPlayerId)
+    }
     var promoInput by remember(donatePackage.id) { mutableStateOf("") }
     var appliedPromo by remember(donatePackage.id) { mutableStateOf<PromoCodeItem?>(null) }
     var promoStatusText by remember(donatePackage.id) { mutableStateOf<String?>(null) }
@@ -105,7 +107,7 @@ fun OrderBottomSheet(
     val finalStars = calculateDiscountedPrice(donatePackage.priceStars, discount)
 
     val formattedOrderText = remember(config, donatePackage, paymentMethod, gameId, appliedPromo) {
-        HtmlTemplateGenerator.buildOrderMessage(
+        buildOrderMessage(
             config = config,
             item = donatePackage,
             paymentMethod = paymentMethod,

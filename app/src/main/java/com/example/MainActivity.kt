@@ -25,11 +25,9 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.Storefront
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -58,9 +56,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.AppDestination
 import com.example.ui.HolyProjectViewModel
 import com.example.ui.components.OrderBottomSheet
-import com.example.ui.screens.CodeStudioScreen
 import com.example.ui.screens.DonateStoreScreen
-import com.example.ui.screens.HtmlPreviewScreen
+import com.example.ui.screens.PromoAndAdminScreen
 import com.example.ui.theme.HolyProjectTheme
 import com.example.ui.theme.MoltenGold
 import com.example.ui.theme.MoltenGoldContainer
@@ -111,18 +108,11 @@ fun HolyProjectApp(
                 testTag = "nav_store"
             ),
             NavItemSpec(
-                destination = AppDestination.HTML_PREVIEW,
-                labelRes = R.string.nav_preview,
-                selectedIcon = Icons.Filled.Language,
-                unselectedIcon = Icons.Outlined.Language,
-                testTag = "nav_preview"
-            ),
-            NavItemSpec(
-                destination = AppDestination.CODE_STUDIO,
-                labelRes = R.string.nav_code,
-                selectedIcon = Icons.Filled.Code,
-                unselectedIcon = Icons.Outlined.Code,
-                testTag = "nav_code"
+                destination = AppDestination.PROMO,
+                labelRes = R.string.nav_promo,
+                selectedIcon = Icons.Filled.ConfirmationNumber,
+                unselectedIcon = Icons.Outlined.ConfirmationNumber,
+                testTag = "nav_promo"
             )
         )
     }
@@ -155,25 +145,13 @@ fun HolyProjectApp(
         }
     }
 
-    fun sharePlainText(subject: String, text: String) {
-        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, subject)
-            putExtra(Intent.EXTRA_TEXT, text)
-        }
-        runCatching {
-            context.startActivity(Intent.createChooser(shareIntent, subject))
-        }
-    }
-
     BackHandler(enabled = uiState.currentDestination != AppDestination.STORE) {
         viewModel.selectDestination(AppDestination.STORE)
     }
 
     val contactCopiedMsg = stringResource(R.string.contact_copied)
     val orderCopiedMsg = stringResource(R.string.order_copied_toast)
-    val codeCopiedMsg = stringResource(R.string.code_copied_message)
-    val settingsSavedMsg = stringResource(R.string.code_settings_saved)
+    val idCopiedMsg = stringResource(R.string.id_copied)
 
     BoxWithConstraints(
         modifier = Modifier
@@ -277,7 +255,6 @@ fun HolyProjectApp(
                         AppDestination.STORE -> {
                             DonateStoreScreen(
                                 config = uiState.config,
-                                supabaseStatus = uiState.supabaseStatus,
                                 currencyFilter = uiState.currencyFilter,
                                 onFilterChange = viewModel::selectCurrencyFilter,
                                 onPackageClick = viewModel::openOrderSheet,
@@ -290,73 +267,40 @@ fun HolyProjectApp(
                                         text = uiState.config.formattedHandle,
                                         feedback = "$contactCopiedMsg: ${uiState.config.formattedHandle}"
                                     )
-                                }
-                            )
-                        }
-
-                        AppDestination.HTML_PREVIEW -> {
-                            HtmlPreviewScreen(
-                                htmlContent = uiState.generatedHtml,
-                                onCopyHtml = {
-                                    copyToClipboard(
-                                        label = "index.html",
-                                        text = uiState.generatedHtml,
-                                        feedback = "HTML скопирован в буфер обмена"
-                                    )
                                 },
-                                onShareHtml = {
-                                    sharePlainText(
-                                        subject = "${uiState.config.serverName} — index.html",
-                                        text = uiState.generatedHtml
+                                onCopyPlayerId = { id ->
+                                    copyToClipboard(
+                                        label = "player_id",
+                                        text = id,
+                                        feedback = "$idCopiedMsg: $id"
                                     )
                                 }
                             )
                         }
 
-                        AppDestination.CODE_STUDIO -> {
-                            CodeStudioScreen(
+                        AppDestination.PROMO -> {
+                            PromoAndAdminScreen(
                                 config = uiState.config,
-                                supabaseStatus = uiState.supabaseStatus,
-                                supabaseHost = uiState.supabaseHost,
-                                selectedTab = uiState.selectedCodeTab,
-                                generatedHtml = uiState.generatedHtml,
-                                generatedSql = uiState.generatedSql,
-                                setupGuide = uiState.setupGuide,
-                                onSelectTab = viewModel::selectCodeTab,
-                                onSyncSupabase = {
-                                    viewModel.syncSupabase()
-                                    showFeedback("Синхронизация с Supabase...")
-                                },
-                                onSaveSettings = { server, seller ->
-                                    viewModel.saveBotSettings(server, seller)
-                                    showFeedback(settingsSavedMsg)
-                                },
-                                onAddPromo = { code, discount ->
-                                    val added = viewModel.addPromoCode(code, discount)
-                                    if (added) {
-                                        showFeedback("Промокод ${code.trim().uppercase()} добавлен")
-                                    } else {
-                                        showFeedback("Введите код от 2 символов и скидку 1-90%")
-                                    }
-                                    added
-                                },
-                                onRemovePromo = { code ->
-                                    viewModel.removePromoCode(code)
-                                    showFeedback("Промокод $code удалён")
-                                },
-                                onCopyCode = { label, text ->
+                                isAdminConsoleOpen = uiState.isAdminConsoleOpen,
+                                promoFeedback = uiState.promoFeedback,
+                                adminLogs = uiState.adminLogs,
+                                onCopyPlayerId = { id ->
                                     copyToClipboard(
-                                        label = label,
-                                        text = text,
-                                        feedback = "$label: $codeCopiedMsg"
+                                        label = "player_id",
+                                        text = id,
+                                        feedback = "$idCopiedMsg: $id"
                                     )
                                 },
-                                onShareCode = { label, text ->
-                                    sharePlainText(
-                                        subject = "${uiState.config.serverName} — $label",
-                                        text = text
-                                    )
-                                }
+                                onRefreshBalance = {
+                                    viewModel.refreshPlayerBalance()
+                                    showFeedback("Баланс обновлён")
+                                },
+                                onActivatePromo = viewModel::activatePromoCode,
+                                onCloseAdminConsole = viewModel::closeAdminConsole,
+                                onAdminGiveGold = viewModel::adminGiveGoldById,
+                                onAdminCreatePromo = viewModel::adminCreatePromo,
+                                onAdminDeletePromo = viewModel::adminDeletePromo,
+                                onRunConsoleCommand = viewModel::executeConsoleCommand
                             )
                         }
                     }
@@ -372,23 +316,18 @@ fun HolyProjectApp(
                 initialFilter = uiState.currencyFilter,
                 isSubmittingOrder = uiState.isSubmittingOrder,
                 onDismiss = viewModel::dismissOrderSheet,
-                onValidatePromo = { code -> viewModel.verifyPromoCode(code) },
+                onValidatePromo = { code -> viewModel.verifyDiscountPromoForOrder(code) },
                 onSendToTelegram = { paymentMethod, gameId, appliedPromo, orderText ->
                     viewModel.recordOrderAndProceed(
                         item = activePackage,
                         paymentMethod = paymentMethod,
                         gameId = gameId,
                         appliedPromo = appliedPromo
-                    ) { savedToSupabase ->
-                        val msg = if (savedToSupabase) {
-                            "Заявка сохранена в Supabase и скопирована"
-                        } else {
-                            orderCopiedMsg
-                        }
+                    ) {
                         copyToClipboard(
                             label = "order_text",
                             text = orderText,
-                            feedback = msg
+                            feedback = orderCopiedMsg
                         )
                         openTelegram(uiState.config.cleanHandle, orderText)
                         viewModel.dismissOrderSheet()

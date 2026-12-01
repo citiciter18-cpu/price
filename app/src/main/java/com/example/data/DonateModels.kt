@@ -18,14 +18,12 @@ enum class PackageCategory {
 
 enum class AppDestination {
     STORE,
-    HTML_PREVIEW,
-    CODE_STUDIO
+    PROMO
 }
 
-enum class CodeTab {
-    HTML,
-    SQL,
-    GUIDE
+enum class PromoRewardType {
+    GOLD,
+    DISCOUNT
 }
 
 data class DonatePackage(
@@ -43,15 +41,32 @@ data class DonatePackage(
 
 data class PromoCodeItem(
     val code: String,
-    val discountPercent: Int
+    val rewardType: PromoRewardType = PromoRewardType.GOLD,
+    val goldAmount: Long = 0L,
+    val discountPercent: Int = 0,
+    val maxUses: Int = 100,
+    val currentUses: Int = 0
+)
+
+data class PlayerAccount(
+    val playerId: String,
+    val nickname: String = "Игрок",
+    val goldBalance: Long = 0L
+)
+
+data class AdminLogEntry(
+    val text: String,
+    val isError: Boolean = false,
+    val isSuccess: Boolean = false
 )
 
 data class BotConfig(
     val serverName: String = "HolyProject",
     val sellerUsername: String = "@westlucky",
-    val promoCodes: List<PromoCodeItem> = listOf(
-        PromoCodeItem(code = "HOLY10", discountPercent = 10)
-    )
+    val currentPlayerId: String = "10482915",
+    val players: Map<String, Long> = mapOf("10482915" to 0L),
+    val promoCodes: List<PromoCodeItem> = emptyList(),
+    val redeemedByPlayer: Set<String> = emptySet()
 ) {
     val cleanHandle: String
         get() = sellerUsername.trim().removePrefix("@").ifBlank { "westlucky" }
@@ -59,8 +74,8 @@ data class BotConfig(
     val formattedHandle: String
         get() = "@$cleanHandle"
 
-    val telegramUrl: String
-        get() = "https://t.me/$cleanHandle"
+    val currentBalance: Long
+        get() = players[currentPlayerId] ?: 0L
 }
 
 object HolyCatalog {
@@ -108,16 +123,16 @@ object HolyCatalog {
             id = "donate_bot_promo",
             title = "Донат Бот с созданием промокодов",
             shortValue = "BOT + PROMO",
-            subtitle = "Готовый Telegram-бот с админ-панелью промокодов и подключением базы Supabase",
+            subtitle = "Готовый Telegram-бот с админ-панелью промокодов и системой выдачи по ID",
             priceRub = 500,
             priceStars = 300,
             category = PackageCategory.BOT_SERVICE,
             badge = "ПОД КЛЮЧ",
             isFeatured = true,
             highlights = listOf(
-                "HTML витрина Telegram Mini App под ваш проект",
-                "Создание и управление промокодами со скидками",
-                "Хранение заявок и промокодов в Supabase",
+                "Готовая витрина для Telegram Mini App",
+                "Админ-консоль с созданием любых промокодов",
+                "Система ID и выдача голды на баланс игрока",
                 "Передача контакта администратора на оплату"
             )
         )
@@ -134,4 +149,49 @@ fun calculateDiscountedPrice(basePrice: Int, discountPercent: Int): Int {
     if (discountPercent <= 0) return basePrice
     val clamped = discountPercent.coerceIn(1, 90)
     return ((basePrice * (100 - clamped)) / 100.0).toInt().coerceAtLeast(1)
+}
+
+fun formatGoldNumber(amount: Long): String {
+    val negative = amount < 0
+    val digits = kotlin.math.abs(amount).toString()
+    val grouped = digits.reversed().chunked(3).joinToString(" ").reversed()
+    return if (negative) "-$grouped" else grouped
+}
+
+fun buildOrderMessage(
+    config: BotConfig,
+    item: DonatePackage,
+    paymentMethod: PaymentMethod,
+    gameId: String,
+    appliedPromo: PromoCodeItem?
+): String {
+    val discount = if (appliedPromo?.rewardType == PromoRewardType.DISCOUNT) {
+        appliedPromo.discountPercent
+    } else {
+        0
+    }
+    val finalRub = calculateDiscountedPrice(item.priceRub, discount)
+    val finalStars = calculateDiscountedPrice(item.priceStars, discount)
+    val priceLine = when (paymentMethod) {
+        PaymentMethod.RUB -> "$finalRub руб"
+        PaymentMethod.STARS -> "$finalStars звезд"
+    }
+    val paymentName = when (paymentMethod) {
+        PaymentMethod.RUB -> "Рубли"
+        PaymentMethod.STARS -> "Telegram Звёзды"
+    }
+
+    return buildString {
+        appendLine("Заявка на покупку — ${config.serverName}")
+        appendLine("Товар: ${item.title}")
+        appendLine("Способ оплаты: $paymentName")
+        appendLine("Сумма: $priceLine")
+        if (gameId.isNotBlank()) {
+            appendLine("Игровой ID: ${gameId.trim()}")
+        }
+        if (appliedPromo != null && discount > 0) {
+            appendLine("Промокод: ${appliedPromo.code} (-$discount%)")
+        }
+        append("Контакт продавца: ${config.formattedHandle}")
+    }
 }

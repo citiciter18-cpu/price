@@ -1,0 +1,6 @@
+{
+  "name": "HolyProject",
+  "description": "Донат-магазин приватного сервера Standoff 2 HolyProject с HTML Telegram Mini App и интеграцией Supabase",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

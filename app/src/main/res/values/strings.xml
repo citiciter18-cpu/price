@@ -1,0 +1,69 @@
+<resources>
+    <string name="app_name">HolyProject</string>
+    <string name="server_subtitle">Приватный сервер Standoff 2</string>
+    <string name="badge_official_store">Официальный донат-магазин</string>
+    <string name="contact_banner_label">Контакт по покупке и выдаче</string>
+    <string name="contact_open_telegram">Написать</string>
+    <string name="contact_copied">Контакт скопирован</string>
+
+    <string name="nav_store">Магазин</string>
+    <string name="nav_preview">HTML превью</string>
+    <string name="nav_code">Код и Supabase</string>
+
+    <string name="filter_all">Все цены</string>
+    <string name="filter_rub">Рубли</string>
+    <string name="filter_stars">Звёзды</string>
+
+    <string name="section_gold_packs">Пакеты голды</string>
+    <string name="section_special_offer">Особое предложение</string>
+    <string name="action_buy">Оформить</string>
+    <string name="action_copy">Копировать</string>
+    <string name="action_share">Поделиться</string>
+    <string name="action_reload">Обновить</string>
+
+    <string name="sheet_order_title">Оформление заявки</string>
+    <string name="sheet_payment_method">Способ оплаты</string>
+    <string name="sheet_payment_rub">Рубли (₽)</string>
+    <string name="sheet_payment_stars">Telegram Звёзды</string>
+    <string name="sheet_game_id_label">Игровой ID или ник в HolyProject</string>
+    <string name="sheet_game_id_placeholder">Например: 10492817 или HolyPlayer</string>
+    <string name="sheet_promo_label">Промокод (необязательно)</string>
+    <string name="sheet_promo_placeholder">Введите код скидки</string>
+    <string name="sheet_promo_apply">Применить</string>
+    <string name="sheet_total_label">Итого к оплате</string>
+    <string name="sheet_contact_notice">Для оплаты и получения напишите администратору %1$s. Текст заявки будет автоматически скопирован.</string>
+    <string name="sheet_cta_telegram">Написать %1$s в Telegram</string>
+    <string name="sheet_cta_copy_order">Скопировать текст заявки</string>
+    <string name="order_copied_toast">Заявка скопирована в буфер обмена</string>
+
+    <string name="preview_title">Telegram Mini App (HTML)</string>
+    <string name="preview_subtitle">Интерактивный предпросмотр готовой HTML-страницы</string>
+    <string name="preview_copy_html">Копировать HTML</string>
+
+    <string name="code_screen_title">Конструктор бота и Supabase</string>
+    <string name="code_settings_section">Параметры магазина</string>
+    <string name="code_seller_label">Юзернейм для покупки</string>
+    <string name="code_server_label">Название приватки</string>
+    <string name="code_supabase_url_label">Supabase Project URL (опционально)</string>
+    <string name="code_supabase_key_label">Supabase Anon Key (опционально)</string>
+    <string name="code_save_settings">Сохранить параметры</string>
+    <string name="code_settings_saved">Параметры обновлены в магазине и HTML</string>
+
+    <string name="promo_section_title">Конструктор промокодов</string>
+    <string name="promo_code_input">Код (например: HOLY15)</string>
+    <string name="promo_discount_input">Скидка %</string>
+    <string name="promo_add_button">Добавить</string>
+    <string name="promo_empty_hint">Добавьте промокод — он сразу заработает в магазине, HTML превью и SQL-скрипте.</string>
+
+    <string name="tab_html_code">index.html</string>
+    <string name="tab_sql_code">supabase.sql</string>
+    <string name="tab_setup_guide">Запуск</string>
+    <string name="code_copied_message">Код скопирован в буфер обмена</string>
+
+    <string name="cd_hero_banner">Баннер приватного сервера HolyProject</string>
+    <string name="cd_gold_icon">Иконка пакета голды</string>
+    <string name="cd_bot_icon">Иконка донат бота с промокодами</string>
+    <string name="cd_telegram_icon">Открыть Telegram</string>
+    <string name="cd_copy_icon">Скопировать</string>
+    <string name="cd_delete_promo">Удалить промокод</string>
+</resources>

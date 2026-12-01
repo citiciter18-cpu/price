@@ -123,17 +123,16 @@ object HolyCatalog {
             id = "donate_bot_promo",
             title = "Донат Бот с созданием промокодов",
             shortValue = "BOT + PROMO",
-            subtitle = "Готовый Telegram-бот с админ-панелью промокодов и системой выдачи по ID",
+            subtitle = "",
             priceRub = 500,
             priceStars = 300,
             category = PackageCategory.BOT_SERVICE,
             badge = "ПОД КЛЮЧ",
             isFeatured = true,
             highlights = listOf(
-                "Готовая витрина для Telegram Mini App",
-                "Админ-консоль с созданием любых промокодов",
-                "Система ID и выдача голды на баланс игрока",
-                "Передача контакта администратора на оплату"
+                "1. Выдается бот для создания промокодов для приватки HolyProject",
+                "2. Выдача любых скинов",
+                "3. Есть небольшие правила, подробности в ЛС"
             )
         )
     )

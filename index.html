@@ -644,7 +644,7 @@
       { id: "gold_10000", title: "10 000 голды", sub: "Популярный выбор", rub: 59, stars: 30, type: "gold", badge: "ТОП", tier: 2 },
       { id: "gold_20000", title: "20 000 голды", sub: "Запас на редкие скины", rub: 99, stars: 50, type: "gold", badge: "", tier: 3 },
       { id: "gold_100000", title: "100 000 голды", sub: "Максимальная выгода", rub: 259, stars: 150, type: "gold", badge: "ВЫГОДНО", featured: true, tier: 4 },
-      { id: "donate_bot_promo", title: "Донат Бот С Созданием Промокодов", sub: "Готовый Telegram-бот с админ-панелью и выдачей по ID", rub: 500, stars: 300, type: "bot", badge: "ПОД КЛЮЧ", featured: true }
+      { id: "donate_bot_promo", title: "Донат Бот С Созданием Промокодов", sub: "", rub: 500, stars: 300, type: "bot", badge: "ПОД КЛЮЧ", featured: true }
     ];
 
     const STORE_KEY = "holyproject_state_v2";
@@ -959,7 +959,7 @@
 
       const botPkg = PACKAGES.find(p => p.type === "bot");
       document.getElementById("bot-container").innerHTML =
-        '<div class="card bot-card" onclick="openOrder(\'' + botPkg.id + '\')"><div class="bot-top"><div class="card-left" style="align-items:flex-start;"><div class="bot-icon-box">' + botSvg() + '</div><div><span class="pill" style="background:var(--cyan);color:#041521;">' + esc(botPkg.badge) + '</span><div class="card-title" style="margin-top:6px;">' + esc(botPkg.title) + '</div><div class="card-sub">' + esc(botPkg.sub) + '</div></div></div><div class="price-col">' + formatPriceHtml(botPkg) + '</div></div><ul class="bot-features"><li>' + checkSvg() + ' Готовая витрина для Telegram Mini App</li><li>' + checkSvg() + ' Админ-консоль с созданием любых промокодов</li><li>' + checkSvg() + ' Система ID и выдача голды через @' + esc(CONFIG.sellerHandle) + '</li></ul><button class="cta-full" type="button">Заказать донат-бота</button></div>';
+        '<div class="card bot-card" onclick="openOrder(\'' + botPkg.id + '\')"><div class="bot-top"><div class="card-left" style="align-items:flex-start;"><div class="bot-icon-box">' + botSvg() + '</div><div><span class="pill" style="background:var(--cyan);color:#041521;">' + esc(botPkg.badge) + '</span><div class="card-title" style="margin-top:6px;">' + esc(botPkg.title) + '</div></div></div><div class="price-col">' + formatPriceHtml(botPkg) + '</div></div><ul class="bot-features"><li>' + checkSvg() + ' 1. Выдается бот для создания промокодов для приватки HolyProject</li><li>' + checkSvg() + ' 2. Выдача любых скинов</li><li>' + checkSvg() + ' 3. Есть небольшие правила, подробности в ЛС</li></ul><button class="cta-full" type="button">Заказать донат-бота</button></div>';
     }
 
     function setCurrencyMode(mode, btn) {

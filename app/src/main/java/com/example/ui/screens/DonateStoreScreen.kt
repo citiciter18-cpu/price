@@ -859,11 +859,13 @@ private fun SpecialBotOfferCard(
                 )
             }
 
-            Text(
-                text = donatePackage.subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (donatePackage.subtitle.isNotBlank()) {
+                Text(
+                    text = donatePackage.subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
             Column(
                 modifier = Modifier

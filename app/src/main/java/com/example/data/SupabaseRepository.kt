@@ -253,7 +253,6 @@ class SupabaseRepository {
 
     suspend fun submitOrder(
         item: DonatePackage,
-        paymentMethod: PaymentMethod,
         gameId: String,
         appliedPromo: PromoCodeItem?
     ): Result<Unit> = withContext(Dispatchers.IO) {
@@ -268,15 +267,14 @@ class SupabaseRepository {
             0
         }
         val finalRub = calculateDiscountedPrice(item.priceRub, discount)
-        val finalStars = calculateDiscountedPrice(item.priceStars, discount)
 
         val payload = JSONObject().apply {
             put("telegram_username", "android_app")
             put("game_id", gameId.trim().ifBlank { JSONObject.NULL })
             put("item_title", item.title)
-            put("payment_method", if (paymentMethod == PaymentMethod.RUB) "rub" else "stars")
+            put("payment_method", "rub")
             put("amount_rub", finalRub)
-            put("amount_stars", finalStars)
+            put("amount_stars", 0)
             put("promo_code", appliedPromo?.code ?: JSONObject.NULL)
             put("status", "pending")
         }

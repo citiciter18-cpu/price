@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -63,9 +62,8 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.AppColorTheme
 import com.example.data.BotConfig
-import com.example.data.CurrencyFilter
 import com.example.data.DonatePackage
-import com.example.data.HolyCatalog
+import com.example.data.StandWormCatalog
 import com.example.data.formatGoldNumber
 import com.example.ui.components.ThemeColorPickerRow
 import com.example.ui.components.WithdrawGoldButton
@@ -74,8 +72,6 @@ import com.example.ui.theme.MonoFontFamily
 @Composable
 fun DonateStoreScreen(
     config: BotConfig,
-    currencyFilter: CurrencyFilter,
-    onFilterChange: (CurrencyFilter) -> Unit,
     onPackageClick: (DonatePackage) -> Unit,
     onOpenSellerTelegram: () -> Unit,
     onCopySellerHandle: () -> Unit,
@@ -125,23 +121,16 @@ fun DonateStoreScreen(
                 )
             }
 
-            item(key = "currency_filter") {
-                CurrencyFilterBar(
-                    selected = currencyFilter,
-                    onSelected = onFilterChange
-                )
-            }
-
             item(key = "gold_section_header") {
                 SectionHeaderRow(
                     title = stringResource(R.string.section_gold_packs),
-                    meta = "Выдача через ${config.formattedHandle}"
+                    meta = "Покупка: ${config.formattedHandle}"
                 )
             }
 
             if (isWide) {
                 item(key = "gold_grid") {
-                    val chunks = HolyCatalog.goldPackages.chunked(2)
+                    val chunks = StandWormCatalog.goldPackages.chunked(2)
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         chunks.forEachIndexed { rowIdx, pair ->
                             Row(
@@ -153,7 +142,6 @@ fun DonateStoreScreen(
                                     GoldPackageCard(
                                         donatePackage = pkg,
                                         tierLevel = tierIndex + 1,
-                                        currencyFilter = currencyFilter,
                                         onClick = { onPackageClick(pkg) },
                                         modifier = Modifier.weight(1f)
                                     )
@@ -166,12 +154,11 @@ fun DonateStoreScreen(
                     }
                 }
             } else {
-                HolyCatalog.goldPackages.forEachIndexed { index, pkg ->
+                StandWormCatalog.goldPackages.forEachIndexed { index, pkg ->
                     item(key = pkg.id) {
                         GoldPackageCard(
                             donatePackage = pkg,
                             tierLevel = index + 1,
-                            currencyFilter = currencyFilter,
                             onClick = { onPackageClick(pkg) },
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -187,11 +174,10 @@ fun DonateStoreScreen(
                 )
             }
 
-            HolyCatalog.specialPackages.forEach { specialPkg ->
+            StandWormCatalog.specialPackages.forEach { specialPkg ->
                 item(key = specialPkg.id) {
                     SpecialBotOfferCard(
                         donatePackage = specialPkg,
-                        currencyFilter = currencyFilter,
                         onClick = { onPackageClick(specialPkg) }
                     )
                 }
@@ -485,72 +471,6 @@ private fun HeroServerCard(
 }
 
 @Composable
-private fun CurrencyFilterBar(
-    selected: CurrencyFilter,
-    onSelected: (CurrencyFilter) -> Unit
-) {
-    val cs = MaterialTheme.colorScheme
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = cs.surface,
-        border = BorderStroke(1.dp, cs.outline),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            val items = listOf(
-                CurrencyFilter.ALL to stringResource(R.string.filter_all),
-                CurrencyFilter.RUB to stringResource(R.string.filter_rub),
-                CurrencyFilter.STARS to stringResource(R.string.filter_stars)
-            )
-            items.forEach { (filter, label) ->
-                val isSelected = filter == selected
-                val bgColor by animateColorAsState(
-                    targetValue = if (isSelected) cs.surfaceContainerHigh else Color.Transparent,
-                    label = "filter_bg"
-                )
-                val textColor by animateColorAsState(
-                    targetValue = if (isSelected) cs.onPrimaryContainer else cs.onSurfaceVariant,
-                    label = "filter_text"
-                )
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(bgColor)
-                        .then(
-                            if (isSelected) {
-                                Modifier.border(
-                                    1.dp,
-                                    cs.primary.copy(alpha = 0.45f),
-                                    RoundedCornerShape(10.dp)
-                                )
-                            } else {
-                                Modifier
-                            }
-                        )
-                        .clickable { onSelected(filter) }
-                        .testTag("filter_${filter.name.lowercase()}"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = textColor,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun SectionHeaderRow(
     title: String,
     meta: String
@@ -579,7 +499,6 @@ private fun SectionHeaderRow(
 private fun GoldPackageCard(
     donatePackage: DonatePackage,
     tierLevel: Int,
-    currencyFilter: CurrencyFilter,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -669,9 +588,7 @@ private fun GoldPackageCard(
                 }
 
                 PriceColumn(
-                    priceRub = donatePackage.priceRub,
-                    priceStars = donatePackage.priceStars,
-                    currencyFilter = currencyFilter
+                    priceRub = donatePackage.priceRub
                 )
             }
         }
@@ -756,53 +673,25 @@ private fun GoldIngotEmblem(
 
 @Composable
 private fun PriceColumn(
-    priceRub: Int,
-    priceStars: Int,
-    currencyFilter: CurrencyFilter
+    priceRub: Int
 ) {
     val cs = MaterialTheme.colorScheme
     Column(
         horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        when (currencyFilter) {
-            CurrencyFilter.ALL -> {
-                Text(
-                    text = "$priceRub руб",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = cs.onPrimaryContainer,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "$priceStars звезд",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = cs.secondary
-                )
-            }
-            CurrencyFilter.RUB -> {
-                Text(
-                    text = "$priceRub руб",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = cs.onPrimaryContainer,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            CurrencyFilter.STARS -> {
-                Text(
-                    text = "$priceStars звезд",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = cs.secondary,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
+        Text(
+            text = "${formatGoldNumber(priceRub.toLong())} руб",
+            style = MaterialTheme.typography.titleLarge,
+            color = cs.onPrimaryContainer,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 
 @Composable
 private fun SpecialBotOfferCard(
     donatePackage: DonatePackage,
-    currencyFilter: CurrencyFilter,
     onClick: () -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
@@ -888,9 +777,7 @@ private fun SpecialBotOfferCard(
                 Spacer(modifier = Modifier.width(8.dp))
 
                 PriceColumn(
-                    priceRub = donatePackage.priceRub,
-                    priceStars = donatePackage.priceStars,
-                    currencyFilter = currencyFilter
+                    priceRub = donatePackage.priceRub
                 )
             }
 

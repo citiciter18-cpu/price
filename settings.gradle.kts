@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "HolyProject"
+rootProject.name = "StandWorm"
 
 include(":app")

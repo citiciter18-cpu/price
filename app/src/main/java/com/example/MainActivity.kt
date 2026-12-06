@@ -130,7 +130,7 @@ fun HolyProjectApp(
     }
 
     fun openTelegram(handle: String, prefillText: String? = null) {
-        val clean = handle.trim().removePrefix("@").ifBlank { "westlucky" }
+        val clean = handle.trim().removePrefix("@").ifBlank { "Tehstandwormbot" }
         val url = if (prefillText.isNullOrBlank()) {
             "https://t.me/$clean"
         } else {
@@ -269,8 +269,6 @@ fun HolyProjectApp(
                         AppDestination.STORE -> {
                             DonateStoreScreen(
                                 config = uiState.config,
-                                currencyFilter = uiState.currencyFilter,
-                                onFilterChange = viewModel::selectCurrencyFilter,
                                 onPackageClick = viewModel::openOrderSheet,
                                 onOpenSellerTelegram = {
                                     openTelegram(uiState.config.cleanHandle)
@@ -331,14 +329,12 @@ fun HolyProjectApp(
             OrderBottomSheet(
                 donatePackage = activePackage,
                 config = uiState.config,
-                initialFilter = uiState.currencyFilter,
                 isSubmittingOrder = uiState.isSubmittingOrder,
                 onDismiss = viewModel::dismissOrderSheet,
                 onValidatePromo = { code -> viewModel.verifyDiscountPromoForOrder(code) },
-                onSendToTelegram = { paymentMethod, gameId, appliedPromo, orderText ->
+                onSendToTelegram = { gameId, appliedPromo, orderText ->
                     viewModel.recordOrderAndProceed(
                         item = activePackage,
-                        paymentMethod = paymentMethod,
                         gameId = gameId,
                         appliedPromo = appliedPromo
                     ) {

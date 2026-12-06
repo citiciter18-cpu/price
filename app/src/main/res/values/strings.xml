@@ -1,8 +1,8 @@
 <resources>
-    <string name="app_name">HolyProject</string>
+    <string name="app_name">StandWorm</string>
     <string name="server_subtitle">Приватный сервер Standoff 2</string>
     <string name="badge_official_store">Официальный донат-магазин</string>
-    <string name="contact_banner_label">Контакт по покупке и выдаче</string>
+    <string name="contact_banner_label">Писать за покупкой сюда</string>
     <string name="contact_open_telegram">Написать</string>
     <string name="contact_copied">Контакт скопирован</string>
 
@@ -13,25 +13,18 @@
     <string name="player_balance_label">Баланс голды</string>
     <string name="id_copied">ID скопирован</string>
 
-    <string name="filter_all">Все цены</string>
-    <string name="filter_rub">Рубли</string>
-    <string name="filter_stars">Звёзды</string>
-
     <string name="section_gold_packs">Пакеты голды</string>
     <string name="section_special_offer">Особое предложение</string>
     <string name="action_buy">Оформить</string>
 
     <string name="sheet_order_title">Оформление заявки</string>
-    <string name="sheet_payment_method">Способ оплаты</string>
-    <string name="sheet_payment_rub">Рубли (₽)</string>
-    <string name="sheet_payment_stars">Telegram Звёзды</string>
-    <string name="sheet_game_id_label">Игровой ID в HolyProject</string>
+    <string name="sheet_game_id_label">Игровой ID в StandWorm</string>
     <string name="sheet_game_id_placeholder">Например: 10492817</string>
     <string name="sheet_promo_label">Промокод на скидку (необязательно)</string>
     <string name="sheet_promo_placeholder">Введите код скидки</string>
     <string name="sheet_promo_apply">Применить</string>
     <string name="sheet_total_label">Итого к оплате</string>
-    <string name="sheet_contact_notice">Для оплаты и получения напишите администратору %1$s. Текст заявки будет автоматически скопирован.</string>
+    <string name="sheet_contact_notice">Для оплаты и получения напишите в %1$s. Текст заявки будет автоматически скопирован.</string>
     <string name="sheet_cta_telegram">Написать %1$s в Telegram</string>
     <string name="sheet_cta_copy_order">Скопировать текст заявки</string>
     <string name="order_copied_toast">Заявка скопирована в буфер обмена</string>
@@ -41,7 +34,7 @@
     <string name="promo_input_label">Введите промокод</string>
     <string name="promo_activate_btn">Активировать</string>
 
-    <string name="admin_console_title">Админ-консоль HolyProject</string>
+    <string name="admin_console_title">Админ-консоль StandWorm</string>
     <string name="admin_console_close">Закрыть</string>
     <string name="admin_give_gold_title">Выдача голды по ID</string>
     <string name="admin_target_id_label">ID игрока</string>
@@ -58,7 +51,7 @@
     <string name="admin_terminal_placeholder">/help, /givegold ID сумма, /createpromo КОД сумма</string>
     <string name="admin_terminal_run">Выполнить</string>
 
-    <string name="cd_hero_banner">Баннер приватного сервера HolyProject</string>
+    <string name="cd_hero_banner">Баннер приватного сервера StandWorm</string>
     <string name="cd_bot_icon">Иконка донат бота с промокодами</string>
     <string name="cd_telegram_icon">Открыть Telegram</string>
     <string name="cd_copy_icon">Скопировать</string>

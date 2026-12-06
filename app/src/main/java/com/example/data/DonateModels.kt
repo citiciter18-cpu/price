@@ -1,16 +1,5 @@
 package com.example.data
 
-enum class CurrencyFilter {
-    ALL,
-    RUB,
-    STARS
-}
-
-enum class PaymentMethod {
-    RUB,
-    STARS
-}
-
 enum class PackageCategory {
     GOLD,
     BOT_SERVICE
@@ -42,7 +31,6 @@ data class DonatePackage(
     val shortValue: String,
     val subtitle: String,
     val priceRub: Int,
-    val priceStars: Int,
     val category: PackageCategory,
     val badge: String? = null,
     val isFeatured: Boolean = false,
@@ -71,8 +59,8 @@ data class AdminLogEntry(
 )
 
 data class BotConfig(
-    val serverName: String = "HolyProject",
-    val sellerUsername: String = "@westlucky",
+    val serverName: String = "StandWorm",
+    val sellerUsername: String = "@Tehstandwormbot",
     val currentPlayerId: String = "10482915",
     val players: Map<String, Long> = mapOf("10482915" to 0L),
     val promoCodes: List<PromoCodeItem> = emptyList(),
@@ -80,7 +68,7 @@ data class BotConfig(
     val selectedTheme: AppColorTheme = AppColorTheme.GOLD
 ) {
     val cleanHandle: String
-        get() = sellerUsername.trim().removePrefix("@").ifBlank { "westlucky" }
+        get() = sellerUsername.trim().removePrefix("@").ifBlank { "Tehstandwormbot" }
 
     val formattedHandle: String
         get() = "@$cleanHandle"
@@ -92,7 +80,7 @@ data class BotConfig(
         get() = currentBalance >= WITHDRAW_MIN_GOLD
 }
 
-object HolyCatalog {
+object StandWormCatalog {
     val packages: List<DonatePackage> = listOf(
         DonatePackage(
             id = "gold_5000",
@@ -100,7 +88,6 @@ object HolyCatalog {
             shortValue = "5 000 G",
             subtitle = "Стартовый набор на приватке",
             priceRub = 39,
-            priceStars = 15,
             category = PackageCategory.GOLD
         ),
         DonatePackage(
@@ -109,7 +96,6 @@ object HolyCatalog {
             shortValue = "10 000 G",
             subtitle = "Оптимальный выбор для инвентаря",
             priceRub = 59,
-            priceStars = 30,
             category = PackageCategory.GOLD,
             badge = "ПОПУЛЯРНЫЙ"
         ),
@@ -119,7 +105,6 @@ object HolyCatalog {
             shortValue = "20 000 G",
             subtitle = "Запас на кейсы и редкие скины",
             priceRub = 99,
-            priceStars = 50,
             category = PackageCategory.GOLD
         ),
         DonatePackage(
@@ -128,7 +113,6 @@ object HolyCatalog {
             shortValue = "100 000 G",
             subtitle = "Максимальный объём по лучшей цене за 1000 G",
             priceRub = 259,
-            priceStars = 150,
             category = PackageCategory.GOLD,
             badge = "ВЫГОДНО",
             isFeatured = true
@@ -138,13 +122,12 @@ object HolyCatalog {
             title = "Донат Бот с созданием промокодов",
             shortValue = "BOT + PROMO",
             subtitle = "",
-            priceRub = 500,
-            priceStars = 300,
+            priceRub = 1000,
             category = PackageCategory.BOT_SERVICE,
             badge = "ПОД КЛЮЧ",
             isFeatured = true,
             highlights = listOf(
-                "1. Выдается бот для создания промокодов для приватки HolyProject",
+                "1. Выдается бот для создания промокодов для приватки StandWorm",
                 "2. Выдача любых скинов",
                 "3. Есть небольшие правила, подробности в ЛС"
             )
@@ -174,7 +157,6 @@ fun formatGoldNumber(amount: Long): String {
 fun buildOrderMessage(
     config: BotConfig,
     item: DonatePackage,
-    paymentMethod: PaymentMethod,
     gameId: String,
     appliedPromo: PromoCodeItem?
 ): String {
@@ -184,20 +166,11 @@ fun buildOrderMessage(
         0
     }
     val finalRub = calculateDiscountedPrice(item.priceRub, discount)
-    val finalStars = calculateDiscountedPrice(item.priceStars, discount)
-    val priceLine = when (paymentMethod) {
-        PaymentMethod.RUB -> "$finalRub руб"
-        PaymentMethod.STARS -> "$finalStars звезд"
-    }
-    val paymentName = when (paymentMethod) {
-        PaymentMethod.RUB -> "Рубли"
-        PaymentMethod.STARS -> "Telegram Звёзды"
-    }
+    val priceLine = "${formatGoldNumber(finalRub.toLong())} руб"
 
     return buildString {
         appendLine("Заявка на покупку — ${config.serverName}")
         appendLine("Товар: ${item.title}")
-        appendLine("Способ оплаты: $paymentName")
         appendLine("Сумма: $priceLine")
         if (gameId.isNotBlank()) {
             appendLine("Игровой ID: ${gameId.trim()}")
@@ -205,7 +178,7 @@ fun buildOrderMessage(
         if (appliedPromo != null && discount > 0) {
             appendLine("Промокод: ${appliedPromo.code} (-$discount%)")
         }
-        append("Контакт продавца: ${config.formattedHandle}")
+        append("Контакт для покупки: ${config.formattedHandle}")
     }
 }
 
@@ -214,6 +187,6 @@ fun buildWithdrawMessage(config: BotConfig): String {
         appendLine("Заявка на вывод голды — ${config.serverName}")
         appendLine("Игровой ID: ${config.currentPlayerId}")
         appendLine("Сумма к выводу: ${formatGoldNumber(config.currentBalance)} голды")
-        append("Контакт администратора: ${config.formattedHandle}")
+        append("Контакт: ${config.formattedHandle}")
     }
 }

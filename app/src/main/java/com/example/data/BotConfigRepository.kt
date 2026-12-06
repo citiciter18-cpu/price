@@ -42,8 +42,8 @@ class BotConfigRepository(private val context: Context) {
             ?: AppColorTheme.GOLD
 
         BotConfig(
-            serverName = "HolyProject",
-            sellerUsername = "@westlucky",
+            serverName = "StandWorm",
+            sellerUsername = "@Tehstandwormbot",
             currentPlayerId = playerId,
             players = playersMap,
             promoCodes = promos,

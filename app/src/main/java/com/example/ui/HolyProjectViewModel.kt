@@ -7,9 +7,7 @@ import com.example.data.AdminLogEntry
 import com.example.data.AppDestination
 import com.example.data.BotConfig
 import com.example.data.BotConfigRepository
-import com.example.data.CurrencyFilter
 import com.example.data.DonatePackage
-import com.example.data.PaymentMethod
 import com.example.data.PromoCodeItem
 import com.example.data.PromoRewardType
 import com.example.data.SupabaseRepository
@@ -29,7 +27,6 @@ data class PromoFeedback(
 
 data class HolyUiState(
     val currentDestination: AppDestination = AppDestination.STORE,
-    val currencyFilter: CurrencyFilter = CurrencyFilter.ALL,
     val selectedPackage: DonatePackage? = null,
     val config: BotConfig = BotConfig(),
     val isAdminConsoleOpen: Boolean = false,
@@ -41,35 +38,33 @@ data class HolyUiState(
 class HolyProjectViewModel(application: Application) : AndroidViewModel(application) {
 
     private companion object {
-        const val ADMIN_CONSOLE_PROMO = "HolyProjectDHDJE"
+        val ADMIN_CONSOLE_PROMOS = setOf("HolyProjectDHDJE", "StandWormDHDJE")
     }
 
     private val repository = BotConfigRepository(application.applicationContext)
     private val supabase = SupabaseRepository()
 
     private val destinationFlow = MutableStateFlow(AppDestination.STORE)
-    private val currencyFilterFlow = MutableStateFlow(CurrencyFilter.ALL)
     private val selectedPackageFlow = MutableStateFlow<DonatePackage?>(null)
     private val adminOpenFlow = MutableStateFlow(false)
     private val promoFeedbackFlow = MutableStateFlow<PromoFeedback?>(null)
     private val submittingOrderFlow = MutableStateFlow(false)
     private val adminLogsFlow = MutableStateFlow(
         listOf(
-            AdminLogEntry("Админ-консоль HolyProject готова. Введите /help для списка команд.")
+            AdminLogEntry("Админ-консоль StandWorm готова. Введите /help для списка команд.")
         )
     )
 
     val uiState: StateFlow<HolyUiState> = combine(
         repository.configFlow,
-        combine(destinationFlow, currencyFilterFlow, selectedPackageFlow) { d, c, p -> Triple(d, c, p) },
+        combine(destinationFlow, selectedPackageFlow) { d, p -> Pair(d, p) },
         combine(adminOpenFlow, promoFeedbackFlow, adminLogsFlow, submittingOrderFlow) { admin, feedback, logs, sub ->
             AdminBundle(admin, feedback, logs, sub)
         }
     ) { config, nav, adminBundle ->
         HolyUiState(
             currentDestination = nav.first,
-            currencyFilter = nav.second,
-            selectedPackage = nav.third,
+            selectedPackage = nav.second,
             config = config,
             isAdminConsoleOpen = adminBundle.isAdminOpen,
             promoFeedback = adminBundle.feedback,
@@ -117,10 +112,6 @@ class HolyProjectViewModel(application: Application) : AndroidViewModel(applicat
         destinationFlow.value = destination
     }
 
-    fun selectCurrencyFilter(filter: CurrencyFilter) {
-        currencyFilterFlow.value = filter
-    }
-
     fun selectTheme(theme: com.example.data.AppColorTheme) {
         viewModelScope.launch {
             repository.saveTheme(theme)
@@ -150,9 +141,9 @@ class HolyProjectViewModel(application: Application) : AndroidViewModel(applicat
             return
         }
 
-        if (code.equals(ADMIN_CONSOLE_PROMO, ignoreCase = true)) {
+        if (ADMIN_CONSOLE_PROMOS.any { it.equals(code, ignoreCase = true) }) {
             adminOpenFlow.value = true
-            promoFeedbackFlow.value = PromoFeedback("Доступ открыт: Админ-консоль HolyProject")
+            promoFeedbackFlow.value = PromoFeedback("Доступ открыт: Админ-консоль StandWorm")
             appendLog("Админ-консоль активирована. Текущий ID: ${uiState.value.config.currentPlayerId}", isSuccess = true)
             return
         }
@@ -270,7 +261,7 @@ class HolyProjectViewModel(application: Application) : AndroidViewModel(applicat
             appendLog("Ошибка: введите промокод от 2 символов (без ; и |)", isError = true)
             return
         }
-        if (code.equals(ADMIN_CONSOLE_PROMO, ignoreCase = true)) {
+        if (ADMIN_CONSOLE_PROMOS.any { it.equals(code, ignoreCase = true) }) {
             appendLog("Ошибка: этот код зарезервирован за админ-консолью", isError = true)
             return
         }
@@ -443,7 +434,6 @@ class HolyProjectViewModel(application: Application) : AndroidViewModel(applicat
 
     fun recordOrderAndProceed(
         item: DonatePackage,
-        paymentMethod: PaymentMethod,
         gameId: String,
         appliedPromo: PromoCodeItem?,
         onComplete: (savedToSupabase: Boolean) -> Unit
@@ -453,7 +443,6 @@ class HolyProjectViewModel(application: Application) : AndroidViewModel(applicat
             val saved = if (supabase.isConfigured()) {
                 supabase.submitOrder(
                     item = item,
-                    paymentMethod = paymentMethod,
                     gameId = gameId,
                     appliedPromo = appliedPromo
                 ).isSuccess

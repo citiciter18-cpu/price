@@ -29,6 +29,7 @@ data class HolyUiState(
     val currentDestination: AppDestination = AppDestination.STORE,
     val selectedPackage: DonatePackage? = null,
     val config: BotConfig = BotConfig(),
+    val isCloudConnected: Boolean = false,
     val isAdminConsoleOpen: Boolean = false,
     val promoFeedback: PromoFeedback? = null,
     val adminLogs: List<AdminLogEntry> = emptyList(),
@@ -66,6 +67,7 @@ class HolyProjectViewModel(application: Application) : AndroidViewModel(applicat
             currentDestination = nav.first,
             selectedPackage = nav.second,
             config = config,
+            isCloudConnected = supabase.isConfigured(),
             isAdminConsoleOpen = adminBundle.isAdminOpen,
             promoFeedback = adminBundle.feedback,
             adminLogs = adminBundle.logs,
@@ -74,7 +76,7 @@ class HolyProjectViewModel(application: Application) : AndroidViewModel(applicat
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = HolyUiState()
+        initialValue = HolyUiState(isCloudConnected = supabase.isConfigured())
     )
 
     init {
@@ -84,21 +86,20 @@ class HolyProjectViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    private suspend fun syncFromSupabase(playerId: String) {
-        if (!supabase.isConfigured()) return
+    private suspend fun syncFromSupabase(playerId: String): List<PromoCodeItem> {
+        if (!supabase.isConfigured()) return uiState.value.config.promoCodes
         supabase.registerPlayerIfMissing(playerId)
         val remoteBalance = supabase.fetchPlayerBalance(playerId)
         if (remoteBalance != null) {
             repository.setPlayerBalance(playerId, remoteBalance)
         }
-        val remotePromos = supabase.fetchRemotePromos()
-        if (remotePromos.isNotEmpty()) {
-            val localPromos = uiState.value.config.promoCodes
-            val merged = LinkedHashMap<String, PromoCodeItem>()
-            localPromos.forEach { merged[it.code.uppercase()] = it }
-            remotePromos.forEach { merged[it.code.uppercase()] = it }
-            repository.savePromoCodes(merged.values.toList())
+        val remoteResult = supabase.fetchRemotePromos()
+        val remotePromos = remoteResult.getOrNull()
+        if (remotePromos != null) {
+            repository.savePromoCodes(remotePromos)
+            return remotePromos
         }
+        return uiState.value.config.promoCodes
     }
 
     fun refreshPlayerBalance() {
@@ -110,6 +111,9 @@ class HolyProjectViewModel(application: Application) : AndroidViewModel(applicat
 
     fun selectDestination(destination: AppDestination) {
         destinationFlow.value = destination
+        if (destination == AppDestination.PROMO) {
+            refreshPlayerBalance()
+        }
     }
 
     fun selectTheme(theme: com.example.data.AppColorTheme) {
@@ -144,35 +148,56 @@ class HolyProjectViewModel(application: Application) : AndroidViewModel(applicat
         if (ADMIN_CONSOLE_PROMOS.any { it.equals(code, ignoreCase = true) }) {
             adminOpenFlow.value = true
             promoFeedbackFlow.value = PromoFeedback("Доступ открыт: Админ-консоль StandWorm")
+            val cloudText = if (supabase.isConfigured()) {
+                "Облако Supabase подключено — промокоды видны на всех аккаунтах."
+            } else {
+                "ВНИМАНИЕ: Supabase не настроен — проверьте SUPABASE_URL и SUPABASE_ANON_KEY в Secrets."
+            }
             appendLog("Админ-консоль активирована. Текущий ID: ${uiState.value.config.currentPlayerId}", isSuccess = true)
+            appendLog(cloudText, isError = !supabase.isConfigured(), isSuccess = supabase.isConfigured())
+            refreshPlayerBalance()
             return
         }
 
         viewModelScope.launch {
             val config = uiState.value.config
-            // Refresh remote promos if Supabase is available
+            var effectivePromos = config.promoCodes
+            var directRemoteMatch: PromoCodeItem? = null
+            var remoteErrorMsg: String? = null
+
             if (supabase.isConfigured()) {
-                val remotePromos = supabase.fetchRemotePromos()
-                if (remotePromos.isNotEmpty()) {
-                    val merged = LinkedHashMap<String, PromoCodeItem>()
-                    config.promoCodes.forEach { merged[it.code.uppercase()] = it }
-                    remotePromos.forEach { merged[it.code.uppercase()] = it }
-                    repository.savePromoCodes(merged.values.toList())
+                promoFeedbackFlow.value = PromoFeedback("Проверяем промокод в облаке...")
+                val directResult = supabase.fetchRemotePromoByCode(code)
+                directRemoteMatch = directResult.getOrNull()
+                if (directResult.isFailure) {
+                    remoteErrorMsg = directResult.exceptionOrNull()?.message
+                }
+
+                val listResult = supabase.fetchRemotePromos()
+                val remoteList = listResult.getOrNull()
+                if (remoteList != null) {
+                    effectivePromos = remoteList
+                    repository.savePromoCodes(effectivePromos)
+                } else if (remoteErrorMsg == null) {
+                    remoteErrorMsg = listResult.exceptionOrNull()?.message
                 }
             }
 
-            val latestConfig = uiState.value.config
-            val matched = latestConfig.promoCodes.firstOrNull {
-                it.code.equals(code, ignoreCase = true)
-            }
+            val matched = directRemoteMatch
+                ?: effectivePromos.firstOrNull { it.code.equals(code, ignoreCase = true) }
 
             if (matched == null) {
-                promoFeedbackFlow.value = PromoFeedback("Промокод не найден или срок действия истёк", isError = true)
+                val msg = if (remoteErrorMsg != null) {
+                    "Ошибка облака Supabase ($remoteErrorMsg)"
+                } else {
+                    "Промокод не найден или срок действия истёк"
+                }
+                promoFeedbackFlow.value = PromoFeedback(msg, isError = true)
                 return@launch
             }
 
-            val redeemKey = "${latestConfig.currentPlayerId}:${matched.code.uppercase()}"
-            if (redeemKey in latestConfig.redeemedByPlayer) {
+            val redeemKey = "${config.currentPlayerId}:${matched.code.uppercase()}"
+            if (redeemKey in config.redeemedByPlayer) {
                 promoFeedbackFlow.value = PromoFeedback("Вы уже активировали этот промокод", isError = true)
                 return@launch
             }
@@ -183,25 +208,29 @@ class HolyProjectViewModel(application: Application) : AndroidViewModel(applicat
             }
 
             val updatedPromo = matched.copy(currentUses = matched.currentUses + 1)
-            val updatedList = latestConfig.promoCodes.map {
-                if (it.code.equals(matched.code, ignoreCase = true)) updatedPromo else it
-            }
+            val updatedList = effectivePromos.filterNot {
+                it.code.equals(matched.code, ignoreCase = true)
+            } + updatedPromo
             repository.savePromoCodes(updatedList)
-            repository.markPromoRedeemed(latestConfig.currentPlayerId, matched.code)
+            repository.markPromoRedeemed(config.currentPlayerId, matched.code)
+
             if (supabase.isConfigured()) {
-                supabase.upsertPromoCode(updatedPromo)
+                val patched = supabase.updatePromoUses(matched.code, updatedPromo.currentUses)
+                if (!patched) {
+                    supabase.upsertPromoCode(updatedPromo)
+                }
             }
 
             when (matched.rewardType) {
                 PromoRewardType.GOLD -> {
-                    val newLocalBalance = repository.addGoldToPlayer(latestConfig.currentPlayerId, matched.goldAmount)
+                    val newLocalBalance = repository.addGoldToPlayer(config.currentPlayerId, matched.goldAmount)
                     val remoteUpdated = if (supabase.isConfigured()) {
-                        supabase.giveGoldById(latestConfig.currentPlayerId, matched.goldAmount)
+                        supabase.giveGoldById(config.currentPlayerId, matched.goldAmount)
                     } else {
                         null
                     }
                     if (remoteUpdated != null) {
-                        repository.setPlayerBalance(latestConfig.currentPlayerId, remoteUpdated)
+                        repository.setPlayerBalance(config.currentPlayerId, remoteUpdated)
                     }
                     val shownBalance = remoteUpdated ?: newLocalBalance
                     promoFeedbackFlow.value = PromoFeedback(
@@ -243,8 +272,9 @@ class HolyProjectViewModel(application: Application) : AndroidViewModel(applicat
             }
             val finalBalance = remoteBalance ?: localBalance
             val sign = if (amount > 0) "+" else ""
+            val scopeTag = if (remoteBalance != null) "Облако: выдано" else "Локально: выдано"
             appendLog(
-                "Выдано $sign${formatGoldNumber(amount)} G игроку ID $targetId. Новый баланс: ${formatGoldNumber(finalBalance)} G",
+                "$scopeTag $sign${formatGoldNumber(amount)} G игроку ID $targetId. Новый баланс: ${formatGoldNumber(finalBalance)} G",
                 isSuccess = true
             )
         }
@@ -306,18 +336,32 @@ class HolyProjectViewModel(application: Application) : AndroidViewModel(applicat
                 it.code.equals(code, ignoreCase = true)
             } + promo
             repository.savePromoCodes(updated)
-            if (supabase.isConfigured()) {
-                supabase.upsertPromoCode(promo)
-            }
+
             val desc = if (promo.rewardType == PromoRewardType.GOLD) {
                 "+${formatGoldNumber(promo.goldAmount)} G"
             } else {
                 "-${promo.discountPercent}%"
             }
-            appendLog(
-                "Создан промокод ${promo.code} ($desc, лимит: ${promo.maxUses})",
-                isSuccess = true
-            )
+
+            if (supabase.isConfigured()) {
+                val cloudResult = supabase.upsertPromoCode(promo)
+                if (cloudResult.isSuccess) {
+                    appendLog(
+                        "Облако: создан промокод ${promo.code} ($desc, лимит: ${promo.maxUses})",
+                        isSuccess = true
+                    )
+                } else {
+                    appendLog(
+                        "Ошибка сохранения в Supabase: ${cloudResult.exceptionOrNull()?.message ?: "неизвестная ошибка"}",
+                        isError = true
+                    )
+                }
+            } else {
+                appendLog(
+                    "Создан локально ${promo.code} ($desc, лимит: ${promo.maxUses}). Проверьте Secrets Supabase.",
+                    isError = true
+                )
+            }
         }
     }
 
@@ -387,17 +431,23 @@ class HolyProjectViewModel(application: Application) : AndroidViewModel(applicat
             }
 
             "/listpromos", "listpromos" -> {
-                val list = uiState.value.config.promoCodes
-                if (list.isEmpty()) {
-                    appendLog("Активных промокодов пока нет")
-                } else {
-                    list.forEach { p ->
-                        val reward = if (p.rewardType == PromoRewardType.GOLD) {
-                            "+${formatGoldNumber(p.goldAmount)} G"
-                        } else {
-                            "-${p.discountPercent}%"
+                viewModelScope.launch {
+                    val list = if (supabase.isConfigured()) {
+                        supabase.fetchRemotePromos().getOrNull() ?: uiState.value.config.promoCodes
+                    } else {
+                        uiState.value.config.promoCodes
+                    }
+                    if (list.isEmpty()) {
+                        appendLog("Активных промокодов пока нет")
+                    } else {
+                        list.forEach { p ->
+                            val reward = if (p.rewardType == PromoRewardType.GOLD) {
+                                "+${formatGoldNumber(p.goldAmount)} G"
+                            } else {
+                                "-${p.discountPercent}%"
+                            }
+                            appendLog("${p.code} | $reward | ${p.currentUses}/${p.maxUses}")
                         }
-                        appendLog("${p.code} | $reward | ${p.currentUses}/${p.maxUses}")
                     }
                 }
             }
@@ -426,9 +476,21 @@ class HolyProjectViewModel(application: Application) : AndroidViewModel(applicat
         val clean = rawCode.trim()
         if (clean.length < 2) return null
 
-        val matched = uiState.value.config.promoCodes.firstOrNull {
-            it.code.equals(clean, ignoreCase = true) && it.rewardType == PromoRewardType.DISCOUNT
+        var directMatch: PromoCodeItem? = null
+        var effectivePromos = uiState.value.config.promoCodes
+        if (supabase.isConfigured()) {
+            directMatch = supabase.fetchRemotePromoByCode(clean).getOrNull()
+            val remotePromos = supabase.fetchRemotePromos().getOrNull()
+            if (remotePromos != null) {
+                effectivePromos = remotePromos
+                repository.savePromoCodes(effectivePromos)
+            }
         }
+
+        val matched = directMatch?.takeIf { it.rewardType == PromoRewardType.DISCOUNT }
+            ?: effectivePromos.firstOrNull {
+                it.code.equals(clean, ignoreCase = true) && it.rewardType == PromoRewardType.DISCOUNT
+            }
         return if (matched != null && matched.currentUses < matched.maxUses) matched else null
     }
 

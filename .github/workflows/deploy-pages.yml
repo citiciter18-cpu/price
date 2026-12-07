@@ -1,0 +1,57 @@
+name: Deploy StandWorm Mini App to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare static site with Supabase secrets
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          mkdir -p _site
+          cp index.html _site/index.html
+          python3 - <<'PY'
+          import os, pathlib
+          p = pathlib.Path("_site/index.html")
+          html = p.read_text(encoding="utf-8")
+          url = os.environ.get("SUPABASE_URL", "").strip().strip('"').strip("'").rstrip("/")
+          key = os.environ.get("SUPABASE_ANON_KEY", "").strip().strip('"').strip("'")
+          if url:
+              html = html.replace("https://YOUR_PROJECT.supabase.co", url)
+          if key:
+              html = html.replace("YOUR_SUPABASE_ANON_KEY", key)
+          p.write_text(html, encoding="utf-8")
+          PY
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "_site"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

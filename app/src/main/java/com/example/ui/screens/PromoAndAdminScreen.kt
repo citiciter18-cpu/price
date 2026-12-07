@@ -84,6 +84,7 @@ import com.example.ui.theme.TacticalCyanContainer
 @Composable
 fun PromoAndAdminScreen(
     config: BotConfig,
+    isCloudConnected: Boolean,
     isAdminConsoleOpen: Boolean,
     promoFeedback: PromoFeedback?,
     adminLogs: List<AdminLogEntry>,
@@ -309,9 +310,13 @@ fun PromoAndAdminScreen(
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
-                                            text = "Выдача голды по ID и управление промокодами",
+                                            text = if (isCloudConnected) {
+                                                "Облако Supabase подключено — работает на всех аккаунтах"
+                                            } else {
+                                                "Локальный режим — проверьте Secrets Supabase"
+                                            },
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = if (isCloudConnected) SuccessEmerald else CrimsonAlert
                                         )
                                     }
                                 }

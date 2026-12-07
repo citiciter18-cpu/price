@@ -43,7 +43,7 @@ class BotConfigRepository(private val context: Context) {
 
         BotConfig(
             serverName = "StandWorm",
-            sellerUsername = "@Tehstandwormbot",
+            sellerUsername = "@StandWormtehbot",
             currentPlayerId = playerId,
             players = playersMap,
             promoCodes = promos,

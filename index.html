@@ -621,10 +621,10 @@
         <div class="contact-bar">
           <div>
             <span class="contact-label">Писать за покупкой сюда</span>
-            <span class="contact-handle">@Tehstandwormbot</span>
+            <span class="contact-handle">@StandWormtehbot</span>
           </div>
           <div class="contact-actions">
-            <button class="icon-btn" type="button" onclick="copySeller()" aria-label="Скопировать @Tehstandwormbot">
+            <button class="icon-btn" type="button" onclick="copySeller()" aria-label="Скопировать @StandWormtehbot">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
                 <rect x="9" y="9" width="11" height="11" rx="2" stroke="currentColor" stroke-width="1.8" />
                 <path d="M5 15H4C2.9 15 2 14.1 2 13V4C2 2.9 2.9 2 4 2H13C14.1 2 15 2.9 15 4V5" stroke="currentColor" stroke-width="1.8" />
@@ -642,7 +642,7 @@
 
       <div class="section-header">
         <span class="section-title">Пакеты голды</span>
-        <span class="section-meta">Покупка: @Tehstandwormbot</span>
+        <span class="section-meta">Покупка: @StandWormtehbot</span>
       </div>
       <div id="gold-list" class="grid"></div>
 
@@ -676,10 +676,10 @@
 
       <div id="admin-console" style="display:none;">
         <div class="panel admin-border">
-          <div style="display:flex;align-items:center;justify-content:space-between;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
             <div>
               <div class="panel-title" style="color:var(--secondary);">Админ-консоль StandWorm</div>
-              <div class="subtitle">Выдача голды по ID и создание промокодов</div>
+              <div id="cloud-sync-status" class="subtitle">Выдача голды по ID и создание промокодов</div>
             </div>
             <button class="btn-secondary" type="button" onclick="closeAdmin()">Закрыть</button>
           </div>
@@ -755,7 +755,7 @@
       <div class="modal-head">
         <div>
           <div class="modal-title" id="m-title">Оформление</div>
-          <div class="subtitle">StandWorm — покупка через @Tehstandwormbot</div>
+          <div class="subtitle">StandWorm — покупка через @StandWormtehbot</div>
         </div>
         <button class="close-btn" type="button" onclick="closeModal()" aria-label="Закрыть">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
@@ -785,11 +785,11 @@
         </div>
         <div style="text-align:right;">
           <div style="font-size:11px;color:var(--muted);">Писать сюда</div>
-          <div style="font-size:14px;font-weight:700;color:var(--text);">@Tehstandwormbot</div>
+          <div style="font-size:14px;font-weight:700;color:var(--text);">@StandWormtehbot</div>
         </div>
       </div>
 
-      <button class="cta-full" type="button" onclick="submitOrder()">Написать @Tehstandwormbot и оформить</button>
+      <button class="cta-full" type="button" onclick="submitOrder()">Написать @StandWormtehbot и оформить</button>
     </div>
   </div>
 
@@ -798,7 +798,7 @@
   <script>
     const CONFIG = {
       serverName: "StandWorm",
-      sellerHandle: "Tehstandwormbot",
+      sellerHandle: "StandWormtehbot",
       adminPromoCodes: ["HolyProjectDHDJE", "StandWormDHDJE"],
       withdrawMinGold: 10000,
       supabaseUrl: "https://YOUR_PROJECT.supabase.co",
@@ -927,11 +927,119 @@
       else window.open(url, "_blank");
     }
 
+    function updateCloudStatusBadge() {
+      const el = document.getElementById("cloud-sync-status");
+      if (!el) return;
+      if (supabaseClient) {
+        el.textContent = "Облако Supabase подключено — промокоды работают на всех устройствах";
+        el.style.color = "var(--success)";
+      } else {
+        el.textContent = "Локальный режим — подключите Supabase в index.html для работы на других устройствах";
+        el.style.color = "var(--danger)";
+      }
+    }
+
+    function mapRemotePromo(row) {
+      const isGold = String(row.reward_type || "").toLowerCase() === "gold" || Number(row.gold_amount || 0) > 0;
+      return {
+        code: String(row.code || "").trim(),
+        type: isGold ? "gold" : "discount",
+        value: isGold ? Number(row.gold_amount || 0) : Number(row.discount_percent || 0),
+        maxUses: Number(row.max_uses != null ? row.max_uses : 100),
+        currentUses: Number(row.current_uses || 0)
+      };
+    }
+
+    async function syncPromosFromCloud() {
+      if (!supabaseClient) return { promos: state.promos, error: null };
+      try {
+        const { data, error } = await supabaseClient
+          .from("promo_codes")
+          .select("*");
+        if (error) return { promos: state.promos, error: error.message };
+        if (Array.isArray(data)) {
+          state.promos = data
+            .filter(row => row.is_active !== false)
+            .map(mapRemotePromo)
+            .filter(p => p.code.length >= 2);
+          saveState();
+        }
+        return { promos: state.promos, error: null };
+      } catch (e) {
+        return { promos: state.promos, error: String(e && e.message ? e.message : e) };
+      }
+    }
+
+    async function fetchSinglePromoFromCloud(code) {
+      if (!supabaseClient) return { promo: null, error: null };
+      try {
+        const { data, error } = await supabaseClient
+          .from("promo_codes")
+          .select("*")
+          .ilike("code", code)
+          .limit(1);
+        if (error) return { promo: null, error: error.message };
+        if (Array.isArray(data) && data.length > 0 && data[0].is_active !== false) {
+          return { promo: mapRemotePromo(data[0]), error: null };
+        }
+        return { promo: null, error: null };
+      } catch (e) {
+        return { promo: null, error: String(e && e.message ? e.message : e) };
+      }
+    }
+
+    async function syncPlayerFromCloud(playerId) {
+      if (!supabaseClient) return state.players[playerId] || 0;
+      try {
+        const { data, error } = await supabaseClient
+          .from("players")
+          .select("player_id,gold_balance")
+          .eq("player_id", playerId)
+          .limit(1);
+        if (!error && Array.isArray(data) && data.length > 0) {
+          const bal = Number(data[0].gold_balance || 0);
+          state.players[playerId] = bal;
+          saveState();
+          return bal;
+        }
+        await supabaseClient
+          .from("players")
+          .upsert({ player_id: playerId, gold_balance: state.players[playerId] || 0 }, { onConflict: "player_id", ignoreDuplicates: true });
+      } catch (e) {}
+      return state.players[playerId] || 0;
+    }
+
+    async function syncAllPlayersForAdmin() {
+      if (!supabaseClient) return;
+      try {
+        const { data, error } = await supabaseClient
+          .from("players")
+          .select("player_id,gold_balance")
+          .limit(50);
+        if (!error && Array.isArray(data)) {
+          data.forEach(row => {
+            if (row.player_id) state.players[String(row.player_id)] = Number(row.gold_balance || 0);
+          });
+          saveState();
+        }
+      } catch (e) {}
+    }
+
+    async function syncFromCloud() {
+      updateCloudStatusBadge();
+      if (!supabaseClient) return;
+      await Promise.all([
+        syncPlayerFromCloud(state.playerId),
+        syncPromosFromCloud()
+      ]);
+    }
+
     function switchView(name) {
       document.getElementById("view-store").classList.toggle("active", name === "store");
       document.getElementById("view-promo").classList.toggle("active", name === "promo");
       document.getElementById("nav-store").classList.toggle("active", name === "store");
       document.getElementById("nav-promo").classList.toggle("active", name === "promo");
+      if (supabaseClient) syncFromCloud();
     }
 
     function logTerminal(text, type) {
@@ -943,7 +1051,7 @@
       box.scrollTop = box.scrollHeight;
     }
 
-    function activateMainPromo() {
+    async function activateMainPromo() {
       const inputEl = document.getElementById("main-promo-input");
       const fb = document.getElementById("main-promo-feedback");
       const code = inputEl.value.trim();
@@ -959,14 +1067,38 @@
         document.getElementById("adm-target-id").value = state.playerId;
         fb.textContent = "Доступ открыт: Админ-консоль StandWorm";
         fb.className = "status-note ok";
+        updateCloudStatusBadge();
         logTerminal("Админ-консоль StandWorm активирована. Введите /help для списка команд.", "ok");
+        if (supabaseClient) {
+          await Promise.all([syncPromosFromCloud(), syncAllPlayersForAdmin()]);
+        } else {
+          logTerminal("ВНИМАНИЕ: Supabase не настроен — промокоды сохраняются только на этом устройстве.", "err");
+        }
         renderAdminPanel();
         return;
       }
 
-      const promo = state.promos.find(p => p.code.toLowerCase() === code.toLowerCase());
+      let directPromo = null;
+      let cloudErr = null;
+      if (supabaseClient) {
+        fb.textContent = "Проверяем промокод...";
+        fb.className = "status-note";
+        const singleRes = await fetchSinglePromoFromCloud(code);
+        directPromo = singleRes.promo;
+        cloudErr = singleRes.error;
+        const listRes = await syncPromosFromCloud();
+        if (!cloudErr && listRes.error) cloudErr = listRes.error;
+      }
+
+      const promo = directPromo || state.promos.find(p => p.code.toLowerCase() === code.toLowerCase());
       if (!promo) {
-        fb.textContent = "Промокод не найден или истёк";
+        if (cloudErr) {
+          fb.textContent = "Ошибка Supabase: " + cloudErr;
+        } else {
+          fb.textContent = supabaseClient
+            ? "Промокод не найден или истёк"
+            : "Промокод не найден (подключите Supabase для работы на других аккаунтах)";
+        }
         fb.className = "status-note err";
         return;
       }
@@ -985,8 +1117,32 @@
 
       promo.currentUses += 1;
       state.redeemed[key] = true;
+      state.promos = state.promos.filter(p => p.code.toLowerCase() !== promo.code.toLowerCase());
+      state.promos.push(promo);
+
+      if (supabaseClient) {
+        try {
+          await supabaseClient
+            .from("promo_codes")
+            .update({ current_uses: promo.currentUses })
+            .eq("code", promo.code);
+        } catch (e) {}
+      }
+
       if (promo.type === "gold") {
-        state.players[state.playerId] = Math.max(0, (state.players[state.playerId] || 0) + promo.value);
+        let baseBal = state.players[state.playerId] || 0;
+        if (supabaseClient) {
+          baseBal = await syncPlayerFromCloud(state.playerId);
+        }
+        const nextBal = Math.max(0, baseBal + promo.value);
+        state.players[state.playerId] = nextBal;
+        if (supabaseClient) {
+          try {
+            await supabaseClient
+              .from("players")
+              .upsert({ player_id: state.playerId, gold_balance: nextBal }, { onConflict: "player_id" });
+          } catch (e) {}
+        }
         fb.textContent = "Начислено +" + fmtGold(promo.value) + " G на баланс (ID " + state.playerId + ")";
       } else {
         fb.textContent = "Промокод " + promo.code + " на скидку -" + promo.value + "% активен для магазина";
@@ -1003,20 +1159,34 @@
       document.getElementById("adm-gold-amount").value = String(v);
     }
 
-    function adminGiveGold(customId, customAmt) {
+    async function adminGiveGold(customId, customAmt) {
       const targetId = String(customId !== undefined ? customId : document.getElementById("adm-target-id").value).trim();
       const amount = parseInt(customAmt !== undefined ? customAmt : document.getElementById("adm-gold-amount").value, 10);
       if (!targetId || isNaN(amount) || amount === 0) {
         logTerminal("Ошибка: укажите корректный ID игрока и сумму голды", "err");
         return;
       }
-      const next = Math.max(0, (state.players[targetId] || 0) + amount);
+      let currentBal = state.players[targetId] || 0;
+      if (supabaseClient) {
+        currentBal = await syncPlayerFromCloud(targetId);
+      }
+      const next = Math.max(0, currentBal + amount);
       state.players[targetId] = next;
       saveState();
       if (supabaseClient) {
-        supabaseClient.from("players").upsert({ player_id: targetId, gold_balance: next }, { onConflict: "player_id" }).catch(() => {});
+        try {
+          const { error } = await supabaseClient.from("players").upsert({ player_id: targetId, gold_balance: next }, { onConflict: "player_id" });
+          if (error) {
+            logTerminal("Ошибка Supabase: " + error.message, "err");
+          } else {
+            logTerminal("Облако: выдано " + (amount > 0 ? "+" : "") + fmtGold(amount) + " G игроку ID " + targetId + ". Баланс: " + fmtGold(next) + " G", "ok");
+          }
+        } catch (e) {
+          logTerminal("Сохранено локально (ошибка Supabase)", "err");
+        }
+      } else {
+        logTerminal("Выдано локально " + (amount > 0 ? "+" : "") + fmtGold(amount) + " G игроку ID " + targetId + ". Баланс: " + fmtGold(next) + " G", "ok");
       }
-      logTerminal("Выдано " + (amount > 0 ? "+" : "") + fmtGold(amount) + " G игроку ID " + targetId + ". Баланс: " + fmtGold(next) + " G", "ok");
       showToast("Баланс ID " + targetId + " обновлён");
     }
 
@@ -1028,7 +1198,7 @@
       document.getElementById("adm-promo-val").value = type === "gold" ? "5000" : "15";
     }
 
-    function adminCreatePromo(cCode, cType, cVal, cLimit) {
+    async function adminCreatePromo(cCode, cType, cVal, cLimit) {
       const code = String(cCode !== undefined ? cCode : document.getElementById("adm-promo-code").value).trim();
       const type = cType || adminPromoType;
       const val = parseInt(cVal !== undefined ? cVal : document.getElementById("adm-promo-val").value, 10);
@@ -1049,13 +1219,40 @@
       saveState();
 
       const desc = type === "gold" ? ("+" + fmtGold(val) + " G") : ("-" + val + "%");
-      logTerminal("Создан промокод " + code + " (" + desc + ", лимит: " + limit + ")", "ok");
+
+      if (supabaseClient) {
+        try {
+          const { error } = await supabaseClient.from("promo_codes").upsert({
+            code: code,
+            reward_type: type,
+            gold_amount: type === "gold" ? val : 0,
+            discount_percent: type === "discount" ? val : 1,
+            max_uses: limit,
+            current_uses: 0,
+            is_active: true
+          }, { onConflict: "code" });
+          if (error) {
+            logTerminal("Ошибка сохранения в Supabase: " + error.message, "err");
+          } else {
+            logTerminal("Облако: создан промокод " + code + " (" + desc + ", лимит: " + limit + ")", "ok");
+          }
+        } catch (e) {
+          logTerminal("Ошибка сети при сохранении промокода в Supabase", "err");
+        }
+      } else {
+        logTerminal("Создан локально " + code + " (" + desc + "). Подключите Supabase, чтобы работал на других аккаунтах.", "ok");
+      }
       showToast("Промокод " + code + " создан");
     }
 
-    function adminDeletePromo(code) {
+    async function adminDeletePromo(code) {
       state.promos = state.promos.filter(p => p.code.toLowerCase() !== code.toLowerCase());
       saveState();
+      if (supabaseClient) {
+        try {
+          await supabaseClient.from("promo_codes").delete().eq("code", code);
+        } catch (e) {}
+      }
       logTerminal("Промокод " + code + " удалён", "info");
     }
 
@@ -1099,7 +1296,7 @@
       });
     }
 
-    function runTerminal() {
+    async function runTerminal() {
       const inp = document.getElementById("terminal-input");
       const raw = inp.value.trim();
       inp.value = "";
@@ -1116,17 +1313,19 @@
         logTerminal("/listpromos — список промокодов", "info");
         logTerminal("/delpromo <КОД> — удалить промокод", "info");
       } else if (cmd === "/givegold" && parts.length >= 3) {
-        adminGiveGold(parts[1], parts[2]);
+        await adminGiveGold(parts[1], parts[2]);
       } else if (cmd === "/createpromo" && parts.length >= 3) {
-        adminCreatePromo(parts[1], "gold", parts[2], parts[3] || "100");
+        await adminCreatePromo(parts[1], "gold", parts[2], parts[3] || "100");
       } else if (cmd === "/creatediscount" && parts.length >= 3) {
-        adminCreatePromo(parts[1], "discount", parts[2], parts[3] || "100");
+        await adminCreatePromo(parts[1], "discount", parts[2], parts[3] || "100");
       } else if (cmd === "/delpromo" && parts.length >= 2) {
-        adminDeletePromo(parts[1]);
+        await adminDeletePromo(parts[1]);
       } else if (cmd === "/balance") {
         const pid = parts[1] || state.playerId;
-        logTerminal("Баланс ID " + pid + ": " + fmtGold(state.players[pid] || 0) + " G", "ok");
+        const bal = supabaseClient ? await syncPlayerFromCloud(pid) : (state.players[pid] || 0);
+        logTerminal("Баланс ID " + pid + ": " + fmtGold(bal) + " G", "ok");
       } else if (cmd === "/listpromos") {
+        if (supabaseClient) await syncPromosFromCloud();
         if (!state.promos.length) logTerminal("Активных промокодов нет", "info");
         else state.promos.forEach(p => logTerminal(p.code + " | " + (p.type === "gold" ? "+" + fmtGold(p.value) + " G" : "-" + p.value + "%") + " | " + p.currentUses + "/" + p.maxUses, "info"));
       } else {
@@ -1193,9 +1392,10 @@
       el.style.color = "var(--accent-bright)";
     }
 
-    function applyOrderPromo() {
+    async function applyOrderPromo() {
       const code = document.getElementById("promo-input").value.trim();
       const status = document.getElementById("promo-status");
+      if (supabaseClient) await syncPromosFromCloud();
       const found = state.promos.find(p => p.code.toLowerCase() === code.toLowerCase() && p.type === "discount" && p.currentUses < p.maxUses);
       if (found) {
         activeOrderPromo = found;
@@ -1249,6 +1449,7 @@
     setTheme(state.theme || "gold");
     updatePlayerStrip();
     renderCatalog();
+    syncFromCloud();
   </script>
 </body>
 </html>

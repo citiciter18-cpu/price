@@ -60,7 +60,7 @@ data class AdminLogEntry(
 
 data class BotConfig(
     val serverName: String = "StandWorm",
-    val sellerUsername: String = "@Tehstandwormbot",
+    val sellerUsername: String = "@StandWormtehbot",
     val currentPlayerId: String = "10482915",
     val players: Map<String, Long> = mapOf("10482915" to 0L),
     val promoCodes: List<PromoCodeItem> = emptyList(),
@@ -68,7 +68,7 @@ data class BotConfig(
     val selectedTheme: AppColorTheme = AppColorTheme.GOLD
 ) {
     val cleanHandle: String
-        get() = sellerUsername.trim().removePrefix("@").ifBlank { "Tehstandwormbot" }
+        get() = sellerUsername.trim().removePrefix("@").ifBlank { "StandWormtehbot" }
 
     val formattedHandle: String
         get() = "@$cleanHandle"

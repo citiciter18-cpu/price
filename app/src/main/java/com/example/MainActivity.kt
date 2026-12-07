@@ -130,7 +130,7 @@ fun HolyProjectApp(
     }
 
     fun openTelegram(handle: String, prefillText: String? = null) {
-        val clean = handle.trim().removePrefix("@").ifBlank { "Tehstandwormbot" }
+        val clean = handle.trim().removePrefix("@").ifBlank { "StandWormtehbot" }
         val url = if (prefillText.isNullOrBlank()) {
             "https://t.me/$clean"
         } else {
@@ -295,6 +295,7 @@ fun HolyProjectApp(
                         AppDestination.PROMO -> {
                             PromoAndAdminScreen(
                                 config = uiState.config,
+                                isCloudConnected = uiState.isCloudConnected,
                                 isAdminConsoleOpen = uiState.isAdminConsoleOpen,
                                 promoFeedback = uiState.promoFeedback,
                                 adminLogs = uiState.adminLogs,

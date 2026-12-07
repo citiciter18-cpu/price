@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Button
@@ -76,6 +77,7 @@ fun DonateStoreScreen(
     onOpenSellerTelegram: () -> Unit,
     onCopySellerHandle: () -> Unit,
     onCopyPlayerId: (String) -> Unit,
+    onRefreshBalance: () -> Unit,
     onWithdrawGold: () -> Unit,
     onSelectTheme: (AppColorTheme) -> Unit,
     modifier: Modifier = Modifier
@@ -108,6 +110,7 @@ fun DonateStoreScreen(
                     showThemes = showThemes,
                     onToggleThemes = { showThemes = !showThemes },
                     onCopyId = { onCopyPlayerId(config.currentPlayerId) },
+                    onRefreshBalance = onRefreshBalance,
                     onWithdrawGold = onWithdrawGold,
                     onSelectTheme = onSelectTheme
                 )
@@ -192,6 +195,7 @@ private fun StorePlayerCard(
     showThemes: Boolean,
     onToggleThemes: () -> Unit,
     onCopyId: () -> Unit,
+    onRefreshBalance: () -> Unit,
     onWithdrawGold: () -> Unit,
     onSelectTheme: (AppColorTheme) -> Unit
 ) {
@@ -249,6 +253,19 @@ private fun StorePlayerCard(
                             color = cs.onPrimaryContainer,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = onRefreshBalance,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("store_refresh_balance_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Refresh,
+                            contentDescription = "Обновить баланс",
+                            tint = cs.onSurfaceVariant
                         )
                     }
 

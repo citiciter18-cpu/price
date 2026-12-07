@@ -14,6 +14,16 @@ import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
+data class RemoteRedeemResult(
+    val ok: Boolean,
+    val error: String? = null,
+    val code: String = "",
+    val rewardType: PromoRewardType = PromoRewardType.GOLD,
+    val goldAmount: Long = 0L,
+    val discountPercent: Int = 0,
+    val newBalance: Long = 0L
+)
+
 class SupabaseRepository {
 
     private val client: OkHttpClient = OkHttpClient.Builder()
@@ -112,6 +122,39 @@ class SupabaseRepository {
         }.getOrNull()
     }
 
+    suspend fun fetchAllPlayers(): Map<String, Long> = withContext(Dispatchers.IO) {
+        val baseUrl = validatedBaseUrl() ?: return@withContext emptyMap()
+        if (!isConfigured()) return@withContext emptyMap()
+
+        val requestUrl = baseUrl.newBuilder()
+            .addPathSegments("rest/v1/players")
+            .addQueryParameter("select", "player_id,gold_balance")
+            .addQueryParameter("limit", "100")
+            .build()
+
+        val request = Request.Builder()
+            .url(requestUrl)
+            .get()
+            .withSupabaseHeaders()
+            .build()
+
+        runCatching {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use emptyMap()
+                val array = JSONArray(response.body?.string().orEmpty())
+                val result = LinkedHashMap<String, Long>()
+                for (i in 0 until array.length()) {
+                    val obj = array.optJSONObject(i) ?: continue
+                    val id = obj.optString("player_id").trim()
+                    if (id.isNotEmpty()) {
+                        result[id] = obj.optLong("gold_balance", 0L)
+                    }
+                }
+                result
+            }
+        }.getOrDefault(emptyMap())
+    }
+
     suspend fun registerPlayerIfMissing(playerId: String): Boolean = withContext(Dispatchers.IO) {
         val baseUrl = validatedBaseUrl() ?: return@withContext false
         if (!isConfigured()) return@withContext false
@@ -137,9 +180,12 @@ class SupabaseRepository {
         }.getOrDefault(false)
     }
 
-    suspend fun giveGoldById(targetPlayerId: String, amount: Long): Long? = withContext(Dispatchers.IO) {
-        val baseUrl = validatedBaseUrl() ?: return@withContext null
-        if (!isConfigured()) return@withContext null
+    suspend fun giveGoldById(targetPlayerId: String, amount: Long): Result<Long> = withContext(Dispatchers.IO) {
+        val baseUrl = validatedBaseUrl()
+            ?: return@withContext Result.failure(IllegalStateException("Supabase не настроен"))
+        if (!isConfigured()) {
+            return@withContext Result.failure(IllegalStateException("Supabase не настроен"))
+        }
 
         val cleanId = targetPlayerId.trim()
         val rpcUrl = baseUrl.newBuilder()
@@ -157,17 +203,17 @@ class SupabaseRepository {
             .withSupabaseHeaders()
             .build()
 
-        val rpcResult = runCatching {
+        try {
             client.newCall(rpcRequest).execute().use { resp ->
+                val body = resp.body?.string().orEmpty().trim()
                 if (resp.isSuccessful) {
-                    resp.body?.string()?.trim()?.toLongOrNull()
-                } else {
-                    null
+                    val parsed = body.removeSurrounding("\"").toLongOrNull()
+                    if (parsed != null) return@withContext Result.success(parsed)
                 }
             }
-        }.getOrNull()
-
-        if (rpcResult != null) return@withContext rpcResult
+        } catch (_: IOException) {
+            // Fall through to direct table upsert fallback
+        }
 
         val current = fetchPlayerBalance(cleanId) ?: 0L
         val updated = (current + amount).coerceAtLeast(0L)
@@ -185,9 +231,75 @@ class SupabaseRepository {
             .withSupabaseHeaders(prefer = "resolution=merge-duplicates,return=minimal")
             .build()
 
-        runCatching {
-            client.newCall(upsertReq).execute().use { if (it.isSuccessful) updated else null }
-        }.getOrNull()
+        try {
+            client.newCall(upsertReq).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    Result.success(updated)
+                } else {
+                    val body = resp.body?.string().orEmpty()
+                    Result.failure(IOException("HTTP ${resp.code}: ${extractErrorMessage(body)}"))
+                }
+            }
+        } catch (e: IOException) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun redeemPromoCodeRpc(playerId: String, rawCode: String): Result<RemoteRedeemResult?> = withContext(Dispatchers.IO) {
+        val baseUrl = validatedBaseUrl()
+            ?: return@withContext Result.failure(IllegalStateException("Supabase не настроен"))
+        if (!isConfigured()) {
+            return@withContext Result.failure(IllegalStateException("Supabase не настроен"))
+        }
+
+        val rpcUrl = baseUrl.newBuilder()
+            .addPathSegments("rest/v1/rpc/redeem_promo_code")
+            .build()
+
+        val payload = JSONObject().apply {
+            put("p_player_id", playerId.trim())
+            put("p_code", rawCode.trim())
+        }
+
+        val request = Request.Builder()
+            .url(rpcUrl)
+            .post(payload.toString().toRequestBody(jsonMediaType))
+            .withSupabaseHeaders()
+            .build()
+
+        try {
+            client.newCall(request).execute().use { resp ->
+                val body = resp.body?.string().orEmpty()
+                if (resp.code == 404) {
+                    // RPC not yet installed — caller can fall back to direct REST tables
+                    return@withContext Result.success(null)
+                }
+                if (!resp.isSuccessful) {
+                    return@withContext Result.failure(IOException("HTTP ${resp.code}: ${extractErrorMessage(body)}"))
+                }
+                val obj = JSONObject(body)
+                val ok = obj.optBoolean("ok", false)
+                val rewardTypeStr = obj.optString("reward_type", "gold")
+                val rewardType = if (rewardTypeStr.equals("discount", ignoreCase = true)) {
+                    PromoRewardType.DISCOUNT
+                } else {
+                    PromoRewardType.GOLD
+                }
+                Result.success(
+                    RemoteRedeemResult(
+                        ok = ok,
+                        error = obj.optString("error").takeIf { it.isNotBlank() },
+                        code = obj.optString("code", rawCode.trim()),
+                        rewardType = rewardType,
+                        goldAmount = obj.optLong("gold_amount", 0L),
+                        discountPercent = obj.optInt("discount_percent", 0),
+                        newBalance = obj.optLong("new_balance", 0L)
+                    )
+                )
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 
     suspend fun fetchRemotePromos(): Result<List<PromoCodeItem>> = withContext(Dispatchers.IO) {
@@ -263,11 +375,45 @@ class SupabaseRepository {
             return@withContext Result.failure(IllegalStateException("Supabase не настроен"))
         }
 
+        // 1. Try atomic RPC function first
+        val rpcUrl = baseUrl.newBuilder()
+            .addPathSegments("rest/v1/rpc/create_or_update_promo")
+            .build()
+        val rpcPayload = JSONObject().apply {
+            put("p_code", promo.code.trim())
+            put("p_reward_type", promo.rewardType.name.lowercase())
+            put("p_gold_amount", promo.goldAmount)
+            put("p_discount_percent", promo.discountPercent)
+            put("p_max_uses", promo.maxUses)
+        }
+        val rpcReq = Request.Builder()
+            .url(rpcUrl)
+            .post(rpcPayload.toString().toRequestBody(jsonMediaType))
+            .withSupabaseHeaders()
+            .build()
+
+        try {
+            client.newCall(rpcReq).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    val body = resp.body?.string().orEmpty()
+                    val obj = runCatching { JSONObject(body) }.getOrNull()
+                    if (obj == null || obj.optBoolean("ok", true)) {
+                        return@withContext Result.success(Unit)
+                    } else {
+                        return@withContext Result.failure(IOException(obj.optString("error", "Ошибка создания промокода")))
+                    }
+                }
+            }
+        } catch (_: IOException) {
+            // Fall through to direct REST upsert
+        }
+
+        // 2. Fallback to direct table upsert
         val payload = JSONObject().apply {
             put("code", promo.code.trim())
             put("reward_type", promo.rewardType.name.lowercase())
             put("gold_amount", promo.goldAmount)
-            put("discount_percent", if (promo.rewardType == PromoRewardType.DISCOUNT) promo.discountPercent else 1)
+            put("discount_percent", if (promo.rewardType == PromoRewardType.DISCOUNT) promo.discountPercent else 0)
             put("max_uses", promo.maxUses)
             put("current_uses", promo.currentUses)
             put("is_active", true)
@@ -394,8 +540,8 @@ class SupabaseRepository {
         if (body.isBlank()) return "ошибка сервера"
         return runCatching {
             val obj = JSONObject(body)
-            obj.optString("message").ifBlank { obj.optString("error").ifBlank { body.take(120) } }
-        }.getOrDefault(body.take(120))
+            obj.optString("message").ifBlank { obj.optString("error").ifBlank { body.take(140) } }
+        }.getOrDefault(body.take(140))
     }
 
     private fun parsePromoList(json: String): List<PromoCodeItem> {

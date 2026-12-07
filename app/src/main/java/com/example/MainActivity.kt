@@ -287,6 +287,10 @@ fun HolyProjectApp(
                                         feedback = "$idCopiedMsg: $id"
                                     )
                                 },
+                                onRefreshBalance = {
+                                    viewModel.refreshPlayerBalance()
+                                    showFeedback("Баланс обновлён")
+                                },
                                 onWithdrawGold = ::handleWithdrawGold,
                                 onSelectTheme = viewModel::selectTheme
                             )

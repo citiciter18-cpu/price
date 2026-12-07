@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>StandWorm — Официальный донат Standoff 2</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&family=Russo+One&display=swap" rel="stylesheet" />
@@ -573,6 +572,11 @@
         </button>
         <div class="strip-right">
           <span class="balance-pill" id="top-balance">0 G</span>
+          <button class="icon-btn" type="button" onclick="manualRefreshBalance()" aria-label="Обновить баланс">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+              <path d="M20 12A8 8 0 1 1 17.6 6.3L20 8.5M20 4V8.5H15.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
           <button class="icon-btn" type="button" onclick="toggleThemeBar()" aria-label="Сменить тему">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
               <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8" />
@@ -818,7 +822,58 @@
     let selectedPkg = null;
     let activeOrderPromo = null;
     let adminPromoType = "gold";
-    let supabaseClient = null;
+
+    function cleanConfigValue(v) {
+      return String(v || "").trim().replace(/^["']+|["']+$/g, "").trim();
+    }
+
+    function getSupabaseBaseUrl() {
+      let url = cleanConfigValue(CONFIG.supabaseUrl).replace(/\/+$/, "");
+      if (!url || url.toUpperCase().includes("YOUR_PROJECT")) return "";
+      if (!url.startsWith("https://") && !url.startsWith("http://")) url = "https://" + url;
+      return url.startsWith("https://") ? url : "";
+    }
+
+    function getSupabaseAnonKey() {
+      const key = cleanConfigValue(CONFIG.supabaseAnonKey);
+      if (!key || key.toUpperCase().includes("YOUR_SUPABASE")) return "";
+      return key;
+    }
+
+    const SB_URL = getSupabaseBaseUrl();
+    const SB_KEY = getSupabaseAnonKey();
+    const HAS_CLOUD = Boolean(SB_URL && SB_KEY);
+
+    async function sbFetch(path, options) {
+      if (!HAS_CLOUD) return { ok: false, status: 0, data: null, error: "Supabase не настроен" };
+      const opts = options || {};
+      const headers = Object.assign({
+        "apikey": SB_KEY,
+        "Authorization": "Bearer " + SB_KEY,
+        "Accept": "application/json"
+      }, opts.headers || {});
+      if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+      try {
+        const res = await fetch(SB_URL + "/rest/v1/" + path, {
+          method: opts.method || "GET",
+          headers: headers,
+          body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+          cache: "no-store"
+        });
+        const text = await res.text();
+        let parsed = null;
+        if (text) {
+          try { parsed = JSON.parse(text); } catch (e) { parsed = text; }
+        }
+        if (!res.ok) {
+          const msg = (parsed && typeof parsed === "object" && (parsed.message || parsed.error || parsed.hint)) || ("HTTP " + res.status);
+          return { ok: false, status: res.status, data: parsed, error: String(msg) };
+        }
+        return { ok: true, status: res.status, data: parsed, error: null };
+      } catch (e) {
+        return { ok: false, status: 0, data: null, error: String(e && e.message ? e.message : "Ошибка сети") };
+      }
+    }
 
     if (window.Telegram && window.Telegram.WebApp) {
       window.Telegram.WebApp.ready();
@@ -829,16 +884,6 @@
         if (typeof state.players[state.playerId] !== "number") state.players[state.playerId] = 0;
         saveState();
       }
-    }
-
-    if (
-      window.supabase &&
-      CONFIG.supabaseUrl.startsWith("https://") &&
-      !CONFIG.supabaseUrl.includes("YOUR_PROJECT") &&
-      CONFIG.supabaseAnonKey &&
-      !CONFIG.supabaseAnonKey.includes("YOUR_SUPABASE")
-    ) {
-      supabaseClient = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey);
     }
 
     function loadState() {
@@ -930,11 +975,11 @@
     function updateCloudStatusBadge() {
       const el = document.getElementById("cloud-sync-status");
       if (!el) return;
-      if (supabaseClient) {
-        el.textContent = "Облако Supabase подключено — промокоды работают на всех устройствах";
+      if (HAS_CLOUD) {
+        el.textContent = "Облако Supabase подключено — промокоды и выдача голды работают на всех аккаунтах";
         el.style.color = "var(--success)";
       } else {
-        el.textContent = "Локальный режим — подключите Supabase в index.html для работы на других устройствах";
+        el.textContent = "Локальный режим — добавьте SUPABASE_URL и SUPABASE_ANON_KEY в GitHub Secrets";
         el.style.color = "var(--danger)";
       }
     }
@@ -951,87 +996,71 @@
     }
 
     async function syncPromosFromCloud() {
-      if (!supabaseClient) return { promos: state.promos, error: null };
-      try {
-        const { data, error } = await supabaseClient
-          .from("promo_codes")
-          .select("*");
-        if (error) return { promos: state.promos, error: error.message };
-        if (Array.isArray(data)) {
-          state.promos = data
-            .filter(row => row.is_active !== false)
-            .map(mapRemotePromo)
-            .filter(p => p.code.length >= 2);
-          saveState();
-        }
-        return { promos: state.promos, error: null };
-      } catch (e) {
-        return { promos: state.promos, error: String(e && e.message ? e.message : e) };
+      if (!HAS_CLOUD) return { promos: state.promos, error: null };
+      const res = await sbFetch("promo_codes?select=*");
+      if (!res.ok) return { promos: state.promos, error: res.error };
+      if (Array.isArray(res.data)) {
+        state.promos = res.data
+          .filter(row => row.is_active !== false)
+          .map(mapRemotePromo)
+          .filter(p => p.code.length >= 2);
+        saveState();
       }
+      return { promos: state.promos, error: null };
     }
 
     async function fetchSinglePromoFromCloud(code) {
-      if (!supabaseClient) return { promo: null, error: null };
-      try {
-        const { data, error } = await supabaseClient
-          .from("promo_codes")
-          .select("*")
-          .ilike("code", code)
-          .limit(1);
-        if (error) return { promo: null, error: error.message };
-        if (Array.isArray(data) && data.length > 0 && data[0].is_active !== false) {
-          return { promo: mapRemotePromo(data[0]), error: null };
-        }
-        return { promo: null, error: null };
-      } catch (e) {
-        return { promo: null, error: String(e && e.message ? e.message : e) };
+      if (!HAS_CLOUD) return { promo: null, error: null };
+      const res = await sbFetch("promo_codes?select=*&code=ilike." + encodeURIComponent(code) + "&limit=1");
+      if (!res.ok) return { promo: null, error: res.error };
+      if (Array.isArray(res.data) && res.data.length > 0 && res.data[0].is_active !== false) {
+        return { promo: mapRemotePromo(res.data[0]), error: null };
       }
+      return { promo: null, error: null };
     }
 
     async function syncPlayerFromCloud(playerId) {
-      if (!supabaseClient) return state.players[playerId] || 0;
-      try {
-        const { data, error } = await supabaseClient
-          .from("players")
-          .select("player_id,gold_balance")
-          .eq("player_id", playerId)
-          .limit(1);
-        if (!error && Array.isArray(data) && data.length > 0) {
-          const bal = Number(data[0].gold_balance || 0);
-          state.players[playerId] = bal;
-          saveState();
-          return bal;
-        }
-        await supabaseClient
-          .from("players")
-          .upsert({ player_id: playerId, gold_balance: state.players[playerId] || 0 }, { onConflict: "player_id", ignoreDuplicates: true });
-      } catch (e) {}
-      return state.players[playerId] || 0;
+      if (!HAS_CLOUD) return state.players[playerId] || 0;
+      const cleanId = String(playerId || "").trim();
+      if (!cleanId) return 0;
+      const res = await sbFetch("players?select=player_id,gold_balance&player_id=eq." + encodeURIComponent(cleanId) + "&limit=1");
+      if (res.ok && Array.isArray(res.data) && res.data.length > 0) {
+        const bal = Number(res.data[0].gold_balance || 0);
+        state.players[cleanId] = bal;
+        saveState();
+        return bal;
+      }
+      await sbFetch("players?on_conflict=player_id", {
+        method: "POST",
+        headers: { "Prefer": "resolution=ignore-duplicates,return=minimal" },
+        body: { player_id: cleanId, gold_balance: state.players[cleanId] || 0 }
+      });
+      return state.players[cleanId] || 0;
     }
 
     async function syncAllPlayersForAdmin() {
-      if (!supabaseClient) return;
-      try {
-        const { data, error } = await supabaseClient
-          .from("players")
-          .select("player_id,gold_balance")
-          .limit(50);
-        if (!error && Array.isArray(data)) {
-          data.forEach(row => {
-            if (row.player_id) state.players[String(row.player_id)] = Number(row.gold_balance || 0);
-          });
-          saveState();
-        }
-      } catch (e) {}
+      if (!HAS_CLOUD) return;
+      const res = await sbFetch("players?select=player_id,gold_balance&limit=100");
+      if (res.ok && Array.isArray(res.data)) {
+        res.data.forEach(row => {
+          if (row.player_id) state.players[String(row.player_id)] = Number(row.gold_balance || 0);
+        });
+        saveState();
+      }
     }
 
     async function syncFromCloud() {
       updateCloudStatusBadge();
-      if (!supabaseClient) return;
+      if (!HAS_CLOUD) return;
       await Promise.all([
         syncPlayerFromCloud(state.playerId),
         syncPromosFromCloud()
       ]);
+    }
+
+    async function manualRefreshBalance() {
+      await syncFromCloud();
+      showToast("Баланс обновлён");
     }
 
     function switchView(name) {
@@ -1039,7 +1068,7 @@
       document.getElementById("view-promo").classList.toggle("active", name === "promo");
       document.getElementById("nav-store").classList.toggle("active", name === "store");
       document.getElementById("nav-promo").classList.toggle("active", name === "promo");
-      if (supabaseClient) syncFromCloud();
+      if (HAS_CLOUD) syncFromCloud();
     }
 
     function logTerminal(text, type) {
@@ -1069,20 +1098,51 @@
         fb.className = "status-note ok";
         updateCloudStatusBadge();
         logTerminal("Админ-консоль StandWorm активирована. Введите /help для списка команд.", "ok");
-        if (supabaseClient) {
+        if (HAS_CLOUD) {
           await Promise.all([syncPromosFromCloud(), syncAllPlayersForAdmin()]);
         } else {
-          logTerminal("ВНИМАНИЕ: Supabase не настроен — промокоды сохраняются только на этом устройстве.", "err");
+          logTerminal("ВНИМАНИЕ: Supabase не настроен — проверьте SUPABASE_URL и SUPABASE_ANON_KEY в GitHub Secrets.", "err");
         }
         renderAdminPanel();
         return;
       }
 
+      if (HAS_CLOUD) {
+        fb.textContent = "Активируем промокод...";
+        fb.className = "status-note";
+
+        // 1. Atomic server-side RPC redemption (works across all accounts & devices)
+        const rpcRes = await sbFetch("rpc/redeem_promo_code", {
+          method: "POST",
+          body: { p_player_id: state.playerId, p_code: code }
+        });
+
+        if (rpcRes.ok && rpcRes.data && typeof rpcRes.data === "object") {
+          const r = rpcRes.data;
+          if (!r.ok) {
+            fb.textContent = r.error || "Промокод не найден или истёк";
+            fb.className = "status-note err";
+            return;
+          }
+          const redeemKey = state.playerId + ":" + String(r.code || code).toUpperCase();
+          state.redeemed[redeemKey] = true;
+          if (String(r.reward_type || "").toLowerCase() === "gold" || Number(r.gold_amount || 0) > 0) {
+            state.players[state.playerId] = Number(r.new_balance || 0);
+            fb.textContent = "Начислено +" + fmtGold(r.gold_amount) + " G на баланс (Баланс: " + fmtGold(r.new_balance) + " G)";
+          } else {
+            fb.textContent = "Промокод " + r.code + " на скидку -" + r.discount_percent + "% активен для магазина";
+          }
+          fb.className = "status-note ok";
+          saveState();
+          await syncPromosFromCloud();
+          return;
+        }
+      }
+
+      // 2. Fallback to direct table sync if RPC isn't installed yet or offline
       let directPromo = null;
       let cloudErr = null;
-      if (supabaseClient) {
-        fb.textContent = "Проверяем промокод...";
-        fb.className = "status-note";
+      if (HAS_CLOUD) {
         const singleRes = await fetchSinglePromoFromCloud(code);
         directPromo = singleRes.promo;
         cloudErr = singleRes.error;
@@ -1095,7 +1155,7 @@
         if (cloudErr) {
           fb.textContent = "Ошибка Supabase: " + cloudErr;
         } else {
-          fb.textContent = supabaseClient
+          fb.textContent = HAS_CLOUD
             ? "Промокод не найден или истёк"
             : "Промокод не найден (подключите Supabase для работы на других аккаунтах)";
         }
@@ -1120,29 +1180,34 @@
       state.promos = state.promos.filter(p => p.code.toLowerCase() !== promo.code.toLowerCase());
       state.promos.push(promo);
 
-      if (supabaseClient) {
-        try {
-          await supabaseClient
-            .from("promo_codes")
-            .update({ current_uses: promo.currentUses })
-            .eq("code", promo.code);
-        } catch (e) {}
+      if (HAS_CLOUD) {
+        await sbFetch("promo_codes?code=eq." + encodeURIComponent(promo.code), {
+          method: "PATCH",
+          headers: { "Prefer": "return=minimal" },
+          body: { current_uses: promo.currentUses }
+        });
       }
 
       if (promo.type === "gold") {
-        let baseBal = state.players[state.playerId] || 0;
-        if (supabaseClient) {
-          baseBal = await syncPlayerFromCloud(state.playerId);
+        let nextBal = Math.max(0, (state.players[state.playerId] || 0) + promo.value);
+        if (HAS_CLOUD) {
+          const giveRes = await sbFetch("rpc/give_gold_by_id", {
+            method: "POST",
+            body: { p_player_id: state.playerId, p_amount: promo.value }
+          });
+          if (giveRes.ok && giveRes.data != null && !isNaN(Number(giveRes.data))) {
+            nextBal = Number(giveRes.data);
+          } else {
+            const baseBal = await syncPlayerFromCloud(state.playerId);
+            nextBal = Math.max(0, baseBal + promo.value);
+            await sbFetch("players?on_conflict=player_id", {
+              method: "POST",
+              headers: { "Prefer": "resolution=merge-duplicates,return=minimal" },
+              body: { player_id: state.playerId, gold_balance: nextBal }
+            });
+          }
         }
-        const nextBal = Math.max(0, baseBal + promo.value);
         state.players[state.playerId] = nextBal;
-        if (supabaseClient) {
-          try {
-            await supabaseClient
-              .from("players")
-              .upsert({ player_id: state.playerId, gold_balance: nextBal }, { onConflict: "player_id" });
-          } catch (e) {}
-        }
         fb.textContent = "Начислено +" + fmtGold(promo.value) + " G на баланс (ID " + state.playerId + ")";
       } else {
         fb.textContent = "Промокод " + promo.code + " на скидку -" + promo.value + "% активен для магазина";
@@ -1166,27 +1231,46 @@
         logTerminal("Ошибка: укажите корректный ID игрока и сумму голды", "err");
         return;
       }
-      let currentBal = state.players[targetId] || 0;
-      if (supabaseClient) {
-        currentBal = await syncPlayerFromCloud(targetId);
+
+      const sign = amount > 0 ? "+" : "";
+      if (HAS_CLOUD) {
+        // 1. Atomic RPC give_gold_by_id
+        const rpcRes = await sbFetch("rpc/give_gold_by_id", {
+          method: "POST",
+          body: { p_player_id: targetId, p_amount: amount }
+        });
+        if (rpcRes.ok && rpcRes.data != null && !isNaN(Number(rpcRes.data))) {
+          const next = Number(rpcRes.data);
+          state.players[targetId] = next;
+          saveState();
+          logTerminal("Облако: выдано " + sign + fmtGold(amount) + " G игроку ID " + targetId + ". Баланс: " + fmtGold(next) + " G", "ok");
+          showToast("Баланс ID " + targetId + " обновлён");
+          return;
+        }
+
+        // 2. Fallback direct players upsert
+        const currentBal = await syncPlayerFromCloud(targetId);
+        const next = Math.max(0, currentBal + amount);
+        const upRes = await sbFetch("players?on_conflict=player_id", {
+          method: "POST",
+          headers: { "Prefer": "resolution=merge-duplicates,return=minimal" },
+          body: { player_id: targetId, gold_balance: next }
+        });
+        if (upRes.ok) {
+          state.players[targetId] = next;
+          saveState();
+          logTerminal("Облако: выдано " + sign + fmtGold(amount) + " G игроку ID " + targetId + ". Баланс: " + fmtGold(next) + " G", "ok");
+          showToast("Баланс ID " + targetId + " обновлён");
+        } else {
+          logTerminal("Ошибка Supabase при выдаче голды: " + (upRes.error || rpcRes.error), "err");
+        }
+        return;
       }
-      const next = Math.max(0, currentBal + amount);
+
+      const next = Math.max(0, (state.players[targetId] || 0) + amount);
       state.players[targetId] = next;
       saveState();
-      if (supabaseClient) {
-        try {
-          const { error } = await supabaseClient.from("players").upsert({ player_id: targetId, gold_balance: next }, { onConflict: "player_id" });
-          if (error) {
-            logTerminal("Ошибка Supabase: " + error.message, "err");
-          } else {
-            logTerminal("Облако: выдано " + (amount > 0 ? "+" : "") + fmtGold(amount) + " G игроку ID " + targetId + ". Баланс: " + fmtGold(next) + " G", "ok");
-          }
-        } catch (e) {
-          logTerminal("Сохранено локально (ошибка Supabase)", "err");
-        }
-      } else {
-        logTerminal("Выдано локально " + (amount > 0 ? "+" : "") + fmtGold(amount) + " G игроку ID " + targetId + ". Баланс: " + fmtGold(next) + " G", "ok");
-      }
+      logTerminal("Локально: выдано " + sign + fmtGold(amount) + " G игроку ID " + targetId + ". Подключите Supabase для работы на других аккаунтах.", "err");
       showToast("Баланс ID " + targetId + " обновлён");
     }
 
@@ -1220,38 +1304,59 @@
 
       const desc = type === "gold" ? ("+" + fmtGold(val) + " G") : ("-" + val + "%");
 
-      if (supabaseClient) {
-        try {
-          const { error } = await supabaseClient.from("promo_codes").upsert({
+      if (HAS_CLOUD) {
+        // 1. Atomic RPC create_or_update_promo
+        const rpcRes = await sbFetch("rpc/create_or_update_promo", {
+          method: "POST",
+          body: {
+            p_code: code,
+            p_reward_type: type,
+            p_gold_amount: type === "gold" ? val : 0,
+            p_discount_percent: type === "discount" ? val : 0,
+            p_max_uses: limit
+          }
+        });
+        if (rpcRes.ok && (!rpcRes.data || rpcRes.data.ok !== false)) {
+          logTerminal("Облако: создан промокод " + code + " (" + desc + ", лимит: " + limit + ")", "ok");
+          showToast("Промокод " + code + " создан в облаке");
+          return;
+        }
+
+        // 2. Fallback direct promo_codes upsert
+        const upRes = await sbFetch("promo_codes?on_conflict=code", {
+          method: "POST",
+          headers: { "Prefer": "resolution=merge-duplicates,return=minimal" },
+          body: {
             code: code,
             reward_type: type,
             gold_amount: type === "gold" ? val : 0,
-            discount_percent: type === "discount" ? val : 1,
+            discount_percent: type === "discount" ? val : 0,
             max_uses: limit,
             current_uses: 0,
             is_active: true
-          }, { onConflict: "code" });
-          if (error) {
-            logTerminal("Ошибка сохранения в Supabase: " + error.message, "err");
-          } else {
-            logTerminal("Облако: создан промокод " + code + " (" + desc + ", лимит: " + limit + ")", "ok");
           }
-        } catch (e) {
-          logTerminal("Ошибка сети при сохранении промокода в Supabase", "err");
+        });
+        if (upRes.ok) {
+          logTerminal("Облако: создан промокод " + code + " (" + desc + ", лимит: " + limit + ")", "ok");
+          showToast("Промокод " + code + " создан в облаке");
+        } else {
+          logTerminal("Ошибка сохранения в Supabase: " + (upRes.error || rpcRes.error), "err");
         }
-      } else {
-        logTerminal("Создан локально " + code + " (" + desc + "). Подключите Supabase, чтобы работал на других аккаунтах.", "ok");
+        return;
       }
-      showToast("Промокод " + code + " создан");
+
+      logTerminal("Создан локально " + code + " (" + desc + "). Подключите Supabase, чтобы работал на других аккаунтах.", "err");
+      showToast("Промокод " + code + " создан локально");
     }
 
     async function adminDeletePromo(code) {
       state.promos = state.promos.filter(p => p.code.toLowerCase() !== code.toLowerCase());
       saveState();
-      if (supabaseClient) {
-        try {
-          await supabaseClient.from("promo_codes").delete().eq("code", code);
-        } catch (e) {}
+      if (HAS_CLOUD) {
+        await sbFetch("promo_codes?code=eq." + encodeURIComponent(code), {
+          method: "DELETE",
+          headers: { "Prefer": "return=minimal" }
+        });
       }
       logTerminal("Промокод " + code + " удалён", "info");
     }
@@ -1322,10 +1427,10 @@
         await adminDeletePromo(parts[1]);
       } else if (cmd === "/balance") {
         const pid = parts[1] || state.playerId;
-        const bal = supabaseClient ? await syncPlayerFromCloud(pid) : (state.players[pid] || 0);
+        const bal = HAS_CLOUD ? await syncPlayerFromCloud(pid) : (state.players[pid] || 0);
         logTerminal("Баланс ID " + pid + ": " + fmtGold(bal) + " G", "ok");
       } else if (cmd === "/listpromos") {
-        if (supabaseClient) await syncPromosFromCloud();
+        if (HAS_CLOUD) await syncPromosFromCloud();
         if (!state.promos.length) logTerminal("Активных промокодов нет", "info");
         else state.promos.forEach(p => logTerminal(p.code + " | " + (p.type === "gold" ? "+" + fmtGold(p.value) + " G" : "-" + p.value + "%") + " | " + p.currentUses + "/" + p.maxUses, "info"));
       } else {
@@ -1395,7 +1500,7 @@
     async function applyOrderPromo() {
       const code = document.getElementById("promo-input").value.trim();
       const status = document.getElementById("promo-status");
-      if (supabaseClient) await syncPromosFromCloud();
+      if (HAS_CLOUD) await syncPromosFromCloud();
       const found = state.promos.find(p => p.code.toLowerCase() === code.toLowerCase() && p.type === "discount" && p.currentUses < p.maxUses);
       if (found) {
         activeOrderPromo = found;
@@ -1445,6 +1550,14 @@
       if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.openTelegramLink) window.Telegram.WebApp.openTelegramLink(url);
       else window.open(url, "_blank");
     }
+
+    window.addEventListener("focus", () => { if (HAS_CLOUD) syncFromCloud(); });
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && HAS_CLOUD) syncFromCloud();
+    });
+    setInterval(() => {
+      if (!document.hidden && HAS_CLOUD) syncPlayerFromCloud(state.playerId);
+    }, 8000);
 
     setTheme(state.theme || "gold");
     updatePlayerStrip();

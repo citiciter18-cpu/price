@@ -82,16 +82,22 @@ class HolyProjectViewModel(application: Application) : AndroidViewModel(applicat
     init {
         viewModelScope.launch {
             val playerId = repository.ensurePlayerIdInitialized()
-            syncFromSupabase(playerId)
+            syncFromSupabase(playerId, includeAllPlayers = false)
         }
     }
 
-    private suspend fun syncFromSupabase(playerId: String): List<PromoCodeItem> {
+    private suspend fun syncFromSupabase(playerId: String, includeAllPlayers: Boolean): List<PromoCodeItem> {
         if (!supabase.isConfigured()) return uiState.value.config.promoCodes
         supabase.registerPlayerIfMissing(playerId)
         val remoteBalance = supabase.fetchPlayerBalance(playerId)
         if (remoteBalance != null) {
             repository.setPlayerBalance(playerId, remoteBalance)
+        }
+        if (includeAllPlayers) {
+            val allPlayers = supabase.fetchAllPlayers()
+            allPlayers.forEach { (pid, bal) ->
+                repository.setPlayerBalance(pid, bal)
+            }
         }
         val remoteResult = supabase.fetchRemotePromos()
         val remotePromos = remoteResult.getOrNull()
@@ -104,16 +110,15 @@ class HolyProjectViewModel(application: Application) : AndroidViewModel(applicat
 
     fun refreshPlayerBalance() {
         val playerId = uiState.value.config.currentPlayerId
+        val isAdmin = adminOpenFlow.value
         viewModelScope.launch {
-            syncFromSupabase(playerId)
+            syncFromSupabase(playerId, includeAllPlayers = isAdmin)
         }
     }
 
     fun selectDestination(destination: AppDestination) {
         destinationFlow.value = destination
-        if (destination == AppDestination.PROMO) {
-            refreshPlayerBalance()
-        }
+        refreshPlayerBalance()
     }
 
     fun selectTheme(theme: com.example.data.AppColorTheme) {
@@ -149,24 +154,55 @@ class HolyProjectViewModel(application: Application) : AndroidViewModel(applicat
             adminOpenFlow.value = true
             promoFeedbackFlow.value = PromoFeedback("Доступ открыт: Админ-консоль StandWorm")
             val cloudText = if (supabase.isConfigured()) {
-                "Облако Supabase подключено — промокоды видны на всех аккаунтах."
+                "Облако Supabase подключено — промокоды и выдача голды работают на всех аккаунтах."
             } else {
                 "ВНИМАНИЕ: Supabase не настроен — проверьте SUPABASE_URL и SUPABASE_ANON_KEY в Secrets."
             }
             appendLog("Админ-консоль активирована. Текущий ID: ${uiState.value.config.currentPlayerId}", isSuccess = true)
             appendLog(cloudText, isError = !supabase.isConfigured(), isSuccess = supabase.isConfigured())
-            refreshPlayerBalance()
+            viewModelScope.launch {
+                syncFromSupabase(uiState.value.config.currentPlayerId, includeAllPlayers = true)
+            }
             return
         }
 
         viewModelScope.launch {
             val config = uiState.value.config
+
+            if (supabase.isConfigured()) {
+                promoFeedbackFlow.value = PromoFeedback("Проверяем промокод в облаке...")
+                val rpcResult = supabase.redeemPromoCodeRpc(config.currentPlayerId, code)
+                val rpcPayload = rpcResult.getOrNull()
+                if (rpcPayload != null) {
+                    if (!rpcPayload.ok) {
+                        promoFeedbackFlow.value = PromoFeedback(
+                            rpcPayload.error ?: "Промокод не найден или истёк",
+                            isError = true
+                        )
+                        return@launch
+                    }
+                    repository.markPromoRedeemed(config.currentPlayerId, rpcPayload.code)
+                    if (rpcPayload.rewardType == PromoRewardType.GOLD) {
+                        repository.setPlayerBalance(config.currentPlayerId, rpcPayload.newBalance)
+                        promoFeedbackFlow.value = PromoFeedback(
+                            "Промокод ${rpcPayload.code} активирован: +${formatGoldNumber(rpcPayload.goldAmount)} G (Баланс: ${formatGoldNumber(rpcPayload.newBalance)} G)"
+                        )
+                    } else {
+                        promoFeedbackFlow.value = PromoFeedback(
+                            "Промокод ${rpcPayload.code} на скидку -${rpcPayload.discountPercent}% активен. Введите его при оформлении в магазине."
+                        )
+                    }
+                    syncFromSupabase(config.currentPlayerId, includeAllPlayers = adminOpenFlow.value)
+                    return@launch
+                }
+            }
+
+            // Fallback when RPC function isn't installed or offline mode
             var effectivePromos = config.promoCodes
             var directRemoteMatch: PromoCodeItem? = null
             var remoteErrorMsg: String? = null
 
             if (supabase.isConfigured()) {
-                promoFeedbackFlow.value = PromoFeedback("Проверяем промокод в облаке...")
                 val directResult = supabase.fetchRemotePromoByCode(code)
                 directRemoteMatch = directResult.getOrNull()
                 if (directResult.isFailure) {
@@ -188,7 +224,7 @@ class HolyProjectViewModel(application: Application) : AndroidViewModel(applicat
 
             if (matched == null) {
                 val msg = if (remoteErrorMsg != null) {
-                    "Ошибка облака Supabase ($remoteErrorMsg)"
+                    "Ошибка Supabase ($remoteErrorMsg)"
                 } else {
                     "Промокод не найден или срок действия истёк"
                 }
@@ -225,7 +261,7 @@ class HolyProjectViewModel(application: Application) : AndroidViewModel(applicat
                 PromoRewardType.GOLD -> {
                     val newLocalBalance = repository.addGoldToPlayer(config.currentPlayerId, matched.goldAmount)
                     val remoteUpdated = if (supabase.isConfigured()) {
-                        supabase.giveGoldById(config.currentPlayerId, matched.goldAmount)
+                        supabase.giveGoldById(config.currentPlayerId, matched.goldAmount).getOrNull()
                     } else {
                         null
                     }
@@ -261,22 +297,31 @@ class HolyProjectViewModel(application: Application) : AndroidViewModel(applicat
         }
 
         viewModelScope.launch {
-            val localBalance = repository.addGoldToPlayer(targetId, amount)
-            val remoteBalance = if (supabase.isConfigured()) {
-                supabase.giveGoldById(targetId, amount)
-            } else {
-                null
-            }
-            if (remoteBalance != null) {
-                repository.setPlayerBalance(targetId, remoteBalance)
-            }
-            val finalBalance = remoteBalance ?: localBalance
             val sign = if (amount > 0) "+" else ""
-            val scopeTag = if (remoteBalance != null) "Облако: выдано" else "Локально: выдано"
-            appendLog(
-                "$scopeTag $sign${formatGoldNumber(amount)} G игроку ID $targetId. Новый баланс: ${formatGoldNumber(finalBalance)} G",
-                isSuccess = true
-            )
+            if (supabase.isConfigured()) {
+                val cloudResult = supabase.giveGoldById(targetId, amount)
+                val cloudBalance = cloudResult.getOrNull()
+                if (cloudBalance != null) {
+                    repository.setPlayerBalance(targetId, cloudBalance)
+                    appendLog(
+                        "Облако: выдано $sign${formatGoldNumber(amount)} G игроку ID $targetId. Новый баланс: ${formatGoldNumber(cloudBalance)} G",
+                        isSuccess = true
+                    )
+                } else {
+                    val localBalance = repository.addGoldToPlayer(targetId, amount)
+                    val err = cloudResult.exceptionOrNull()?.message ?: "ошибка подключения"
+                    appendLog(
+                        "Ошибка Supabase ($err). Локально: ${formatGoldNumber(localBalance)} G",
+                        isError = true
+                    )
+                }
+            } else {
+                val localBalance = repository.addGoldToPlayer(targetId, amount)
+                appendLog(
+                    "Локально: выдано $sign${formatGoldNumber(amount)} G игроку ID $targetId. Баланс: ${formatGoldNumber(localBalance)} G",
+                    isError = true
+                )
+            }
         }
     }
 

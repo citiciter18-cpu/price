@@ -36,6 +36,8 @@ jobs:
           p = pathlib.Path("_site/index.html")
           html = p.read_text(encoding="utf-8")
           url = os.environ.get("SUPABASE_URL", "").strip().strip('"').strip("'").rstrip("/")
+          if url and not url.startswith("http://") and not url.startswith("https://"):
+              url = "https://" + url
           key = os.environ.get("SUPABASE_ANON_KEY", "").strip().strip('"').strip("'")
           if url:
               html = html.replace("https://YOUR_PROJECT.supabase.co", url)
